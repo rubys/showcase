@@ -6,7 +6,15 @@ At the moment, only studios and individual dance companies can request access.  
   * A contact name
   * An email address
 
-  Send this information to:
+  Send this information by email:
+
+  <p class="mx-8 my-4">
+  <a class="inline-block rounded-lg bg-blue-600 px-4 py-2 text-white font-bold no-underline" href="mailto:rubys@intertwingly.net?subject=Showcase%20Software&amp;body=Studio%20name%3A%20%0D%0AContact%20name%3A%20%0D%0AEmail%20address%3A%20">Request access by email</a>
+  </p>
+
+  If that button doesn't open your email program, write to
+  rubys@intertwingly.net with the subject "Showcase Software".
+  Or scan this code with your phone's camera:
 
   <div class="mx-8">
   <svg xmlns="http://www.w3.org/2000/svg" width="164" height="164" viewBox="0 0 164 164">
