@@ -8,8 +8,8 @@ At the moment, only studios and individual dance companies can request access.  
 
   Send this information by email:
 
-  <p class="mx-8 my-4">
-  <a class="inline-block rounded-lg bg-blue-600 px-4 py-2 text-white font-bold no-underline" href="#" data-controller="email" data-email-reversed-value="ten.ylgniwtretni@sybur" data-email-params-value="subject=Showcase%20Software&amp;body=Studio%20name%3A%20%0D%0AContact%20name%3A%20%0D%0AEmail%20address%3A%20">Request access by email</a>
+  <p class="mx-6 my-4">
+  <a class="btn-blue" href="#" data-controller="email" data-email-reversed-value="ten.ylgniwtretni@sybur" data-email-params-value="subject=Showcase%20Software&amp;body=Studio%20name%3A%20%0D%0AContact%20name%3A%20%0D%0AEmail%20address%3A%20">Request access by email</a>
   </p>
 
   If that button doesn't open your email program, write to

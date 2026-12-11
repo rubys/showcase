@@ -69,3 +69,9 @@ body.docs {
   text-decoration: underline;
   cursor: revert;
 }
+
+.docs a[class^="btn-"] {
+  color: white;
+  text-decoration: none;
+  cursor: pointer;
+}
