@@ -81,6 +81,18 @@ class PrintableTest < ActiveSupport::TestCase
     assert heat_group[1].length >= 1
   end
   
+  test "generate_agenda lists heats that tie on dance and back number by id" do
+    # Ruby's sort_by isn't stable on every platform (macOS scrambles eight or
+    # more equal keys), so ties need a key of their own.
+    tied = 12.times.map do
+      Heat.create!(number: 200, entry: @entry, dance: @dance, category: 'Closed')
+    end
+
+    generate_agenda
+
+    assert_equal tied.map(&:id), @heats[200].map(&:id)
+  end
+
   test "generate_agenda handles unscheduled heats" do
     # Create heat with number 0 (unscheduled)
     unscheduled = Heat.create!(

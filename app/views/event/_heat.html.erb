@@ -5,7 +5,7 @@
   <span class="counter-details" style="display:none">
     <span class="counter-dance"><%= heats.first&.category %> <%= heats.first&.dance&.name %></span>
     <span class="counter-couples">
-    <% heats.sort_by { |h| h.entry.lead.back || 0 }.each do |heat| %>
+    <% heats.sort_by { |h| [h.entry.lead.back || 0, h.id] }.each do |heat| %>
       <% lead = heat.entry.lead; follow = heat.entry.follow %>
       <% if heat.category == 'Solo' %>
         <span class="counter-couple">

@@ -441,7 +441,7 @@ module HeatScheduler
 
     @heats = @heats.
       group_by {|heat| heat.number}.map do |number, heats|
-        [number, heats.sort_by { |heat| heat.back || 0 } ]
+        [number, heats.sort_by { |heat| [heat.back || 0, heat.id] } ]
       end.sort
   end
 

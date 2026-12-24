@@ -22,7 +22,7 @@ module Printable
 
     @heats = @heats.to_a.group_by {|heat| heat.number.abs}.
       map do |number, heats|
-        [number, heats.sort_by { |heat| [heat.dance_id, heat.back || 0, heat.entry.lead.type] } ]
+        [number, heats.sort_by { |heat| [heat.dance_id, heat.back || 0, heat.entry.lead.type.to_s, heat.id] } ]
       end.to_h
 
     all_categories = (Category.includes(:extensions).all + CatExtension.includes(:category).all).sort_by {|cat| cat.order}

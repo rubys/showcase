@@ -34,7 +34,7 @@
   </tr>
   </thead>
   <tbody>
-  <% heats.sort_by { |h| [(h.ballroom || @ballroom_lookup[h.id]).to_s, h.entry.lead.back || 0] }.each do |heat| %>
+  <% heats.sort_by { |h| [(h.ballroom || @ballroom_lookup[h.id]).to_s, h.entry.lead.back || 0, h.id] }.each do |heat| %>
   <% next if heat.number <= 0 %>
   <tr>
     <% if heat.category == 'Solo' %>
