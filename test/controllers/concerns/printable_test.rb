@@ -1349,6 +1349,29 @@ class PrintableTest < ActiveSupport::TestCase
     assert_equal 3, homes.values.uniq.length, "Each person should be in different room"
   end
 
+  test "assign_home_ballrooms carries forward equal weights in order of appearance" do
+    # Thirty people who all danced in A last block, with weights of 1 to 3.  A takes
+    # them heaviest first while it stays within tolerance; among equal weights, the
+    # order they appear in the block decides.  Ruby's sort_by alone doesn't keep ties
+    # in order on every platform (macOS scrambles them), so this mustn't depend on it.
+    ids = (1..30).map { |i| i * 7 % 31 }
+    person_weights = ids.to_h { |id| [id, id % 3 + 1] }
+    state = { person_ballroom: ids.to_h { |id| [id, 'A'] }, block_number: 0, last_dance_order: nil }
+
+    tolerance = person_weights.values.sum / 2.0 * 1.3
+    kept = []
+    load = 0
+    ids.each_with_index.sort_by { |id, index| [-person_weights[id], index] }.each do |id, _|
+      next if load + person_weights[id] > tolerance
+      kept << id
+      load += person_weights[id]
+    end
+
+    homes = assign_home_ballrooms(person_weights, {}, 2, state)
+
+    assert_equal kept.sort, ids.select { |id| homes[id] == 'A' }.sort
+  end
+
   test "flush_block increments block_number" do
     state = { person_ballroom: {}, block_number: 0, last_dance_order: nil }
     @agenda = { 'TestCat' => [] }

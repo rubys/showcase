@@ -624,11 +624,12 @@ module Printable
       end
     end
 
-    # Pass 2: Carry-forward from previous block (heaviest-weight people first)
+    # Pass 2: Carry-forward from previous block (heaviest-weight people first,
+    # ties in the order people first appear in the block)
     carry_forward = person_weights.keys
       .reject { |pid| homes.key?(pid) }
       .select { |pid| state[:person_ballroom][pid] }
-      .sort_by { |pid| -person_weights[pid] }
+      .sort_by.with_index { |pid, index| [-person_weights[pid], index] }
 
     carry_forward.each do |person_id|
       prior_room = state[:person_ballroom][person_id]
@@ -697,9 +698,10 @@ module Printable
         max_imbalance
       end
 
-      # Sort conflicting pairs by heat count together (most heats first = most bounce reduction)
+      # Sort conflicting pairs by heat count together (most heats first = most bounce reduction),
+      # ties in the order the pairs first appear
       conflicting_pairs = pair_counts.select { |pair, _| homes[pair[0]] != homes[pair[1]] }
-        .sort_by { |_, count| -count }
+        .sort_by.with_index { |(_, count), index| [-count, index] }
 
       conflicting_pairs.each do |pair, count|
         pid_a, pid_b = pair
