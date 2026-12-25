@@ -11,7 +11,8 @@
 
     <% @results[score]&.each do |subject| %>
       <% lvl = subject.entry.level.initials %>
-      <div class='grid align-middle w-20 my-[1%] min-h-[12%] sm:min-h-[24%] mx-1 border-2 rounded-lg text-center head-<%=lvl%>' draggable="true" data-heat="<%= subject.id %>" id="<%= dom_id subject %>">
+      <% student = @category_scoring_enabled && subject.respond_to?(:subject) ? subject.subject : nil %>
+      <div class='grid align-middle w-20 my-[1%] min-h-[12%] sm:min-h-[24%] mx-1 border-2 rounded-lg text-center head-<%=lvl%>' draggable="true" data-heat="<%= subject.id %>"<% if student %> data-student-id="<%= student.id %>"<% end %> id="<%= student ? "heat_#{subject.id}_student_#{student.id}" : dom_id(subject) %>">
         <% if @backnums and not subject.entry.lead.back.blank? %>
         <span class="my-auto">
         <span class="font-bold text-xl"><%= subject.entry.lead.back %></span>

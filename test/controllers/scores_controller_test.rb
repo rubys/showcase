@@ -368,6 +368,19 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_select '.grid.bad[data-value=?]', 'F'
   end
 
+  test "cards style gives each student a card under category scoring" do
+    @event.update!(student_judge_assignments: true, open_scoring: '1', closed_scoring: '1')
+    categories(:one).update!(use_category_scoring: true)
+    Score.create!(judge: @judge, heat_id: -categories(:one).id, person: @student, good: '1')
+
+    get judge_heat_path(@judge, @test_heat.number, style: 'cards')
+
+    assert_response :success
+    assert_select "[data-score='1'] [draggable][data-heat=?][data-student-id=?]",
+      @test_heat.id.to_s, @student.id.to_s
+    assert_select "#heat_#{@test_heat.id}_student_#{@student.id}"
+  end
+
   # ===== SCORE AGGREGATION AND REPORTING TESTS =====
   
   test "by_level aggregates scores by dance level" do

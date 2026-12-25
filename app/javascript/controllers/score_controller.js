@@ -178,11 +178,16 @@ export default class extends Controller {
       score.appendChild(source);
     }
 
-    this.post({
+    const data = {
       heat: parseInt(source.dataset.heat),
       slot: this.element.dataset.slot && parseInt(this.element.dataset.slot),
       score: score.dataset.score || ""
-    }).then(response => {
+    };
+
+    // Category scoring gives each student of an amateur couple their own card
+    if (source.dataset.studentId) data.student_id = parseInt(source.dataset.studentId);
+
+    this.post(data).then(response => {
       back.style.opacity = 1;
       if (response.ok) {
         back.classList.remove("text-red-500");
