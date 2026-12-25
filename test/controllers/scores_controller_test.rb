@@ -328,6 +328,46 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_select 'body'
   end
 
+  test "judge reviewing even solos can open a heat when a solo has a fractional number" do
+    Judge.find_or_create_by!(person: @judge).update!(review_solos: 'Even')
+    solo_entry = Entry.create!(lead: @student, follow: @student, instructor: @instructor, age: @age, level: @level)
+    solo_heat = Heat.create!(number: 20.5, entry: solo_entry, dance: @dance, category: 'Solo')
+    Solo.create!(heat: solo_heat)
+
+    get judge_heat_path(@judge, @test_heat.number)
+
+    assert_response :success
+    # 20.5 goes by its whole part, 20: even, so it's next
+    assert_select 'a[rel=next][href=?]', judge_heat_path(@judge, 20.5)
+  end
+
+  test "judge who reviews no solos can open a solo heat directly and navigate from it" do
+    Judge.find_or_create_by!(person: @judge).update!(review_solos: 'None')
+    solo_entry = Entry.create!(lead: @student, follow: @student, instructor: @instructor, age: @age, level: @level)
+    solo_heat = Heat.create!(number: 20, entry: solo_entry, dance: @dance, category: 'Solo')
+    Solo.create!(heat: solo_heat)
+
+    get judge_heat_path(@judge, solo_heat.number)
+
+    assert_response :success
+    assert_select 'a[rel=prev][href=?]', judge_heat_path(@judge, @test_heat.number)
+  end
+
+  test "category scoring shows each student's feedback and overall score" do
+    @event.update!(student_judge_assignments: true, open_scoring: '@', closed_scoring: '@')
+    categories(:one).update!(use_category_scoring: true)
+    Feedback.delete_all
+    Score.create!(judge: @judge, heat_id: -categories(:one).id, person: @student,
+      good: 'LF T', bad: 'F', value: 'G')
+
+    get judge_heat_path(@judge, @test_heat.number)
+
+    assert_response :success
+    assert_select '.grid.value[data-value=?]', 'G'
+    assert_select '.grid.good[data-value=?]', 'LF T'
+    assert_select '.grid.bad[data-value=?]', 'F'
+  end
+
   # ===== SCORE AGGREGATION AND REPORTING TESTS =====
   
   test "by_level aggregates scores by dance level" do

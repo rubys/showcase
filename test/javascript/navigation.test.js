@@ -317,14 +317,15 @@ describe('Heat Navigation Algorithm', () => {
   })
 
   describe('Review Solos Filtering (N1-N6)', () => {
-    // Helper to filter heats based on review_solos preference
-    const filterHeats = (heats, reviewSolos) => {
+    // Helper to filter heats based on review_solos preference (mirrors HeatNavigator.getFilteredHeats)
+    const filterHeats = (heats, reviewSolos, current = null) => {
+      const kept = h => h.category !== 'Solo' || h.number === current
       if (reviewSolos === 'none') {
-        return heats.filter(h => h.category !== 'Solo')
+        return heats.filter(kept)
       } else if (reviewSolos === 'even') {
-        return heats.filter(h => h.category !== 'Solo' || h.number % 2 === 0)
+        return heats.filter(h => kept(h) || Math.trunc(h.number) % 2 === 0)
       } else if (reviewSolos === 'odd') {
-        return heats.filter(h => h.category !== 'Solo' || h.number % 2 === 1)
+        return heats.filter(h => kept(h) || Math.trunc(h.number) % 2 === 1)
       }
       return heats // 'all'
     }
@@ -389,6 +390,33 @@ describe('Heat Navigation Algorithm', () => {
       expect(filtered.length).toBe(2)
       expect(filtered.map(h => h.number)).toEqual([12, 14])
       expect(filtered.every(h => h.category !== 'Solo')).toBe(true)
+    })
+
+    it('N4a: fractional solo heats go by their whole part', () => {
+      const data = createHeatData([
+        { number: 10, category: 'Solo' },
+        { number: 10.5, category: 'Solo' },  // Whole part even
+        { number: 11.5, category: 'Solo' },  // Whole part odd
+        { number: 12, category: 'Closed' }
+      ])
+
+      expect(filterHeats(data.heats, 'even').map(h => h.number)).toEqual([10, 10.5, 12])
+      expect(filterHeats(data.heats, 'odd').map(h => h.number)).toEqual([11.5, 12])
+    })
+
+    it('N4b: a solo the judge does not review, opened directly, keeps its neighbours', () => {
+      const data = createHeatData([
+        { number: 10, category: 'Closed' },
+        { number: 11, category: 'Solo' },
+        { number: 12, category: 'Open' }
+      ])
+
+      const filtered = filterHeats(data.heats, 'none', 11)
+      const index = filtered.findIndex(h => h.number === 11)
+
+      expect(index).toBe(1)
+      expect(filtered[index - 1].number).toBe(10)
+      expect(filtered[index + 1].number).toBe(12)
     })
 
     it('N5: Multi-dance child heats navigate to slot 1', () => {

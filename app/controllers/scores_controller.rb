@@ -770,7 +770,10 @@ class ScoresController < ApplicationController
           value: cat_score.good,
           comments: cat_score.comments,
           good: cat_score.good,
-          bad: cat_score.bad
+          bad: cat_score.bad,
+          # Category scores keep a mark from `post` in good; `post_feedback` keeps the overall
+          # score (the & and @ scoring styles) in value
+          overall: cat_score.value
         )
       end.compact
 
@@ -815,10 +818,11 @@ class ScoresController < ApplicationController
       scores.each do |score|
         # For category scoring, score.heat is the subject wrapper (OpenStruct) - use student's person ID
         # For per-heat scoring, score.heat is a Heat model - use heat_id
-        key = score.heat.is_a?(OpenStruct) ? score.heat.subject.id : score.heat_id
+        category_score = score.heat.is_a?(OpenStruct)
+        key = category_score ? score.heat.subject.id : score.heat_id
         @good[key] = score.good
         @bad[key] = score.bad
-        @value[key] = score.value
+        @value[key] = category_score ? score.overall : score.value
       end
     end
 
@@ -850,13 +854,16 @@ class ScoresController < ApplicationController
         solo: %i[category_override]
       ).to_a.sort_by(&:number)
 
+    # The current heat stays even if it's a solo this judge doesn't review (opened directly), so
+    # that navigation can step to the heats on either side of it. Fractional heat numbers are
+    # Floats: go by the whole part, as the heat list does.
     show_solos = params[:solos] || @judge&.judge&.review_solos&.downcase
     if show_solos == 'none'
-      heats = heats.reject {|heat| heat.category == 'Solo'}
+      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number != @heat.number}
     elsif show_solos == 'even'
-      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number.odd?}
+      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number != @heat.number && heat.number.to_i.odd?}
     elsif show_solos == 'odd'
-      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number.even?}
+      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number != @heat.number && heat.number.to_i.even?}
     end
 
     index = heats.index {|heat| heat.number == @heat.number}

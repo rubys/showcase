@@ -112,14 +112,19 @@ class HeatNavigator {
     if (!this.heatPage.data || !this.heatPage.data.heats) return [];
 
     const showSolos = this.heatPage.data.judge.review_solos;
+    const current = this.heatPage.currentHeatNumber;
     let heats = this.heatPage.data.heats;
 
+    // The current heat stays even if it's a solo this judge doesn't review (opened directly), so
+    // navigation can step to the heats on either side of it. Fractional heats go by their whole
+    // part, as the heat list does.
+    const kept = h => h.category !== 'Solo' || h.number === current;
     if (showSolos === 'none') {
-      heats = heats.filter(h => h.category !== 'Solo');
+      heats = heats.filter(kept);
     } else if (showSolos === 'even') {
-      heats = heats.filter(h => h.category !== 'Solo' || h.number % 2 === 0);
+      heats = heats.filter(h => kept(h) || Math.trunc(h.number) % 2 === 0);
     } else if (showSolos === 'odd') {
-      heats = heats.filter(h => h.category !== 'Solo' || h.number % 2 === 1);
+      heats = heats.filter(h => kept(h) || Math.trunc(h.number) % 2 === 1);
     }
 
     return heats;

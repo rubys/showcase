@@ -75,13 +75,16 @@ class RecordingsController < ApplicationController
       sort_by {|category, heats| [category&.order || 0, heats.map(&:number).min]}
     heats = agenda.to_h.values.flatten
 
+    # The current heat stays even if it's a solo this judge doesn't review (opened directly), so
+    # that navigation can step to the heats on either side of it. Fractional heat numbers are
+    # Floats: go by the whole part, as the heat list does.
     show_solos = params[:solos] || @judge&.judge&.review_solos&.downcase
     if show_solos == 'none'
-      heats = heats.reject {|heat| heat.category == 'Solo'}
+      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number != @heat.number}
     elsif show_solos == 'even'
-      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number.odd?}
+      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number != @heat.number && heat.number.to_i.odd?}
     elsif show_solos == 'odd'
-      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number.even?}
+      heats = heats.reject {|heat| heat.category == 'Solo' && heat.number != @heat.number && heat.number.to_i.even?}
     end
 
     index = heats.index {|heat| heat.number == @heat.number}

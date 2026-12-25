@@ -71,6 +71,8 @@
     <% anyassign ||= assign %>
     <% student_data_attr = @category_scoring_enabled && subject.respond_to?(:subject) ? "data-student-id=\"#{subject.subject.id}\"" : "" %>
     <% row_id = @category_scoring_enabled && subject.respond_to?(:subject) ? "heat_#{subject.id}_student_#{subject.subject.id}" : dom_id(subject) %>
+    <%# Category scores are kept per student, others per heat %>
+    <% score_key = @category_scoring_enabled && subject.respond_to?(:subject) ? subject.subject.id : subject.id %>
     <% if subject.number > 0 %>
     <tr class="hover:bg-yellow-200" id="<%= row_id %>" <%= student_data_attr.html_safe %>>
     <% else %>
@@ -124,7 +126,7 @@
     <tr data-controller="open-feedback" class="open-fb-row" data-heat="<%= subject.id %>" data-feedback-action="<%= @post_feedback_path %>"<%= @feedback_errors&.any? ? ' data-feedback-disabled="true"' : '' %>>
     <td colspan="<%= 5 + (@ballrooms_count && @ballrooms_count > 1 ? 1 : 0) %>">
     <% if @scoring == '&' %>
-    <div class="grid value w-full" data-value="<%= @category_scoring_enabled && subject.respond_to?(:subject) ? @value[subject] : @value[subject.id] %>" style="grid-template-columns: 100px repeat(5, 1fr)">
+    <div class="grid value w-full" data-value="<%= @value[score_key] %>" style="grid-template-columns: 100px repeat(5, 1fr)">
       <div class="bg-gray-200 inline-flex justify-center items-center">Overall</div>
       <button disabled class="open-fb"><abbr>1</abbr><span>1</span></button>
       <button disabled class="open-fb"><abbr>2</abbr><span>2</span></button>
@@ -133,7 +135,7 @@
       <button disabled class="open-fb"><abbr>5</abbr><span>5</span></button>
     </div>
     <% elsif @scoring == '@' %>
-    <div class="grid value w-full" data-value="<%= @category_scoring_enabled && subject.respond_to?(:subject) ? @value[subject] : @value[subject.id] %>" style="grid-template-columns: 100px repeat(4, 1fr)">
+    <div class="grid value w-full" data-value="<%= @value[score_key] %>" style="grid-template-columns: 100px repeat(4, 1fr)">
       <div class="bg-gray-200 inline-flex justify-center items-center">Overall</div>
       <button disabled class="open-fb"><abbr>B</abbr><span>B</span></button>
       <button disabled class="open-fb"><abbr>S</abbr><span>S</span></button>
@@ -143,7 +145,7 @@
     <% end %>
     <% if !@feedbacks.empty? %>
     <div class="grid grid-cols-2 w-full divide-x-2 divide-black">
-      <div class="grid grid-cols-5 good" data-value="<%= @category_scoring_enabled && subject.respond_to?(:subject) ? @good[subject.subject.id] : @good[subject.id] %>" title="Good Job With">
+      <div class="grid grid-cols-5 good" data-value="<%= @good[score_key] %>" title="Good Job With">
         <% (1..@feedbacks.map(&:order).max).each do |order| %>
         <% feedback = @feedbacks.find {|feedback| feedback.order == order } %>
         <% if feedback %>
@@ -153,7 +155,7 @@
         <% end %>
         <% end %>
       </div>
-      <div class="grid grid-cols-5 bad"  data-value="<%= @category_scoring_enabled && subject.respond_to?(:subject) ? @bad[subject.subject.id] : @bad[subject.id] %>" title="Needs Work On">
+      <div class="grid grid-cols-5 bad"  data-value="<%= @bad[score_key] %>" title="Needs Work On">
         <% (1..@feedbacks.map(&:order).max).each do |order| %>
         <% feedback = @feedbacks.find {|feedback| feedback.order == order } %>
         <% if feedback %>
@@ -164,7 +166,7 @@
         <% end %>
     </div>
     <% elsif @scoring == '&' || @scoring == '@' %>
-    <div class="grid good" data-value="<%= @good[subject.id] %>" style="grid-template-columns: 100px repeat(6, 1fr)">
+    <div class="grid good" data-value="<%= @good[score_key] %>" style="grid-template-columns: 100px repeat(6, 1fr)">
       <div class="bg-gray-200 inline-flex justify-center items-center">Good</div>
       <button disabled class="open-fb"><abbr>F</abbr><span>Frame</span></button>
       <button disabled class="open-fb"><abbr>P</abbr><span>Posture</span></button>
@@ -173,7 +175,7 @@
       <button disabled class="open-fb"><abbr>T</abbr><span>Timing</span></button>
       <button disabled class="open-fb"><abbr>S</abbr><span>Styling</span></button>
     </div>
-    <div class="grid bad"  data-value="<%= @bad[subject.id] %>" style="grid-template-columns: 100px repeat(6, 1fr)">
+    <div class="grid bad"  data-value="<%= @bad[score_key] %>" style="grid-template-columns: 100px repeat(6, 1fr)">
       <div class="bg-gray-200 inline-flex justify-center items-center">Needs Work</div>
       <button disabled class="open-fb"><abbr>F</abbr><span>Frame</span></button>
       <button disabled class="open-fb"><abbr>P</abbr><span>Posture</span></button>
@@ -184,7 +186,7 @@
     </div>
     <% elsif @scoring == '+' %>
     <div class="grid grid-cols-2 w-full divide-x-2 divide-black">
-      <div class="grid grid-cols-5 good" data-value="<%= @good[subject.id] %>" title="Good Job With">
+      <div class="grid grid-cols-5 good" data-value="<%= @good[score_key] %>" title="Good Job With">
         <button disabled class="open-fb"><abbr>DF</abbr><span>Dance Frame</span></button>
         <button disabled class="open-fb"><abbr>T</abbr><span>Timing</span></button>
         <button disabled class="open-fb"><abbr>LF</abbr><span>Lead/&ZeroWidthSpace;Follow</span></button>
@@ -196,7 +198,7 @@
         <button disabled class="open-fb"><abbr>CB</abbr><span>Contra-Body</span></button>
         <button disabled class="open-fb"><abbr>FC</abbr><span>Floor Craft</span></button>
       </div>
-      <div class="grid grid-cols-5 bad"  data-value="<%= @bad[subject.id] %>" title="Needs Work On">
+      <div class="grid grid-cols-5 bad"  data-value="<%= @bad[score_key] %>" title="Needs Work On">
         <button disabled class="open-fb"><abbr>DF</abbr><span>Dance Frame</span></button>
         <button disabled class="open-fb"><abbr>T</abbr><span>Timing</span></button>
         <button disabled class="open-fb"><abbr>LF</abbr><span>Lead/&ZeroWidthSpace;Follow</span></button>
