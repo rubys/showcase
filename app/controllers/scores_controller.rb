@@ -25,9 +25,13 @@ class ScoresController < ApplicationController
     # Get scrutineering dances only
     dances = Dance.where(semi_finals: true).includes(:heats).ordered
     @scores = {}
-    
+
+    # Heats that have been scored, by dance
+    @scored_heats = Heat.joins(:scores).where(dance: dances, number: 1..).distinct.
+      pluck(:dance_id, :number).group_by(&:first).transform_values {|heats| heats.map(&:last)}
+
     dances.each do |dance|
-      process_dance_for_callbacks(dance)
+      process_dance_for_callbacks(dance, dances)
     end
     
     handle_post_request('callbacks')
@@ -2141,24 +2145,34 @@ class ScoresController < ApplicationController
     end
 
     # Process callback data for a single dance
-    def process_dance_for_callbacks(dance)
+    def process_dance_for_callbacks(dance, dances)
       # Check if there are any scores for this dance
       total_scores = dance.heats.joins(:scores).count
       
       return unless total_scores > 0
       
       heat_numbers = dance.heats.where(number: 1..).distinct.pluck(:number)
+
+      # Splitting a competition gives each part the same name
+      namesakes = dances.select {|other| other != dance && other.name == dance.name && @scored_heats[other.id]}
       
       heat_numbers.each do |heat_number|
-        process_heat_for_callbacks(dance, heat_number, heat_numbers)
+        process_heat_for_callbacks(dance, heat_number, heat_numbers, namesakes)
       end
     end
 
     # Process callback data for a single heat within a dance
-    def process_heat_for_callbacks(dance, heat_number, heat_numbers)
+    def process_heat_for_callbacks(dance, heat_number, heat_numbers, namesakes)
+      heading = dance.name
+      heading += " - Heat #{heat_number}" if heat_numbers.length > 1 || namesakes.any?
+      if namesakes.any? {|other| @scored_heats[other.id].include? heat_number}
+        part = MultiLevel.find_by(dance: dance)&.name
+        heading += " (#{part})" if part
+      end
+
       # Create a unique key for each dance/heat combination
-      dance_heat_key = heat_numbers.length > 1 ? "#{dance.name} - Heat #{heat_number}" : dance.name
-      @scores[dance_heat_key] = { dance: dance, heat_number: heat_number, entries: {} }
+      dance_heat_key = [dance.id, heat_number]
+      @scores[dance_heat_key] = { heading: heading, dance: dance, heat_number: heat_number, entries: {} }
       
       heats = dance.heats.where(number: heat_number)
       scores = Score.joins(:heat).where(heat: heats).where.not(value: [nil, '']).includes(:judge, heat: :entry)

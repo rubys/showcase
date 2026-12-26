@@ -1330,6 +1330,27 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_includes response_body, people(:Kathryn).display_name
   end
   
+  test "callbacks lists every part of a split competition" do
+    judges = [@judge, Person.create!(name: 'Judge, Other', type: 'Judge', studio: studios(:zero))]
+    split = ->(order, number, back, part) do
+      dance = Dance.create!(name: 'Split Smooth', order: order, heat_length: 1, semi_finals: true)
+      MultiLevel.create!(name: part, dance: dance)
+      lead = Person.create!(name: "Lead, #{part}", studio: @student.studio, type: 'Student', level: @level, back: back)
+      entry = Entry.create!(lead: lead, follow: @instructor, age: @age, level: @level)
+      heat = Heat.create!(number: number, entry: entry, dance: dance, category: 'Multi')
+      judges.each {|judge| [1, 2].each {|slot| Score.create!(judge: judge, heat: heat, slot: slot, value: '1')}}
+    end
+    split.(9001, 501, 9001, 'Bronze')
+    split.(-1, 501, 9002, 'Silver')
+    split.(-2, 502, 9003, 'Gold')
+
+    get callbacks_scores_path
+    assert_response :success
+    headings = css_select('#callbacks-scores h2').map {|h2| h2.text.strip}.grep(/Split Smooth/)
+    assert_equal ['Split Smooth - Heat 501.0 (Bronze)', 'Split Smooth - Heat 501.0 (Silver)', 'Split Smooth - Heat 502.0'], headings.sort
+    %w[Bronze Silver Gold].each {|part| assert_select '#callbacks-scores td', "#{part} Lead"}
+  end
+
   test "callbacks displays multiple heats for same dance" do
     # Create dance with multiple heats
     dance = Dance.create!(name: 'Test Multi Heat Rumba', semi_finals: true, heat_length: 2, order: 1004)
