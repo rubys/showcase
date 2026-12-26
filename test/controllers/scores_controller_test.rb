@@ -580,6 +580,24 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_select "tr[data-student-id=?] input[value='2'][checked]", @student.id.to_s
   end
 
+  test "couples scored before the event show in gray however its date is written" do
+    @event.update!(assign_judges: 1)
+    Judge.find_or_create_by!(person: @judge).update!(show_assignments: 'mixed')
+    link = "h1 a[href='#heat_#{@test_heat.id}']"
+
+    ['2025-01-11', '2025-01-11 - 2025-01-12', '1/11/25', '1/11/2025', 'January 11-12, 2025'].each do |date|
+      @event.update!(date: date)
+
+      @score.update_columns(updated_at: Time.utc(2025, 1, 10, 12))
+      get judge_heat_path(@judge, @test_heat.number)
+      assert_select "#{link}.text-gray-400", 1, "early for #{date}"
+
+      @score.update_columns(updated_at: Time.utc(2025, 1, 11, 12))
+      get judge_heat_path(@judge, @test_heat.number)
+      assert_select "#{link}.text-black", 1, "not early for #{date}"
+    end
+  end
+
   # ===== SCORE AGGREGATION AND REPORTING TESTS =====
   
   test "by_level aggregates scores by dance level" do

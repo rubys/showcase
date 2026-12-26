@@ -71,6 +71,12 @@ class Event < ApplicationRecord
     Chronic.parse(date, options)
   end
 
+  # The first day of the event. Nil if the date has no year, as a guess could be years off.
+  def first_day
+    return unless date =~ /\d{4}|\d+[-\/.]\d+[-\/.]\d+/
+    Event.parse_date(date)&.to_date
+  end
+
   def valid_date?
     unless date.blank? || Event.parse_date(date)
       errors.add(:date, "is missing or invalid")

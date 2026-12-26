@@ -8,6 +8,25 @@ class EventTest < ActiveSupport::TestCase
 
   # ===== SCORING STYLE RESOLUTION =====
 
+  test "first day of the event" do
+    {
+      '2025-03-07' => '2025-03-07',
+      '2025-03-07 - 2025-03-09' => '2025-03-07',
+      '1/11/25' => '2025-01-11',
+      '3/15/25' => '2025-03-15',
+      '23/11/2025' => '2025-11-23',
+      '08.12.2024' => '2024-12-08',
+      'June 23 & 24, 2023' => '2023-06-23',
+      'Saturday, December 16th, 2023' => '2023-12-16',
+      'August 22nd' => nil,
+      'June 21-24' => nil,
+      '' => nil,
+      nil => nil
+    }.each do |date, day|
+      assert_equal [date, day], [date, Event.new(date: date).first_day&.iso8601]
+    end
+  end
+
   test "each heat category resolves to its own scoring style" do
     @event.assign_attributes(open_scoring: '1', closed_scoring: 'G',
       multi_scoring: '#', solo_scoring: '4', heat_range_cat: 0)
