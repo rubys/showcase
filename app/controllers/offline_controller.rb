@@ -120,8 +120,9 @@ class OfflineController < ApplicationController
 
   # POST /offline/:judge/changes: what a judge changed in their own browser. A score that came from
   # this server is named by its id; a new one by judge, heat, slot and student, matching the first
-  # such score, and keeps the id it had in the browser if no score here has had it yet. Values are
-  # set, never toggled, so the same changes can be sent twice; scores not named are left alone.
+  # such score, and keeps the id it had in the browser if no score here has had it yet. Cleared
+  # scores are deleted before the others are applied. Values are set, never toggled, so the same
+  # changes can be sent twice; scores not named are left alone.
   # Answers how many scores changed and which had been changed here meanwhile: changed to something
   # other than the judge's values, cleared after a change, or deleted. The judge's values are kept.
   # Changes for no judge, or not as the browser writes them, are refused whole with 422 and the
@@ -139,6 +140,18 @@ class OfflineController < ApplicationController
     conflicts = []
 
     Score.transaction do
+      # Cleared scores go first: a judge who clears a score and gives the heat a new one sends
+      # both, and the new one, found by its heat, slot and student, would otherwise land on the
+      # one cleared, which is then deleted.
+      Array(body['cleared']).each do |change|
+        score = Score.find_by(id: change['id'], judge_id: judge)
+        next unless score
+        base = change['base_updated_at']
+        conflicts << { id: score.id, reason: 'changed' } if base && base != score.updated_at_before_type_cast
+        score.destroy!
+        count += 1
+      end
+
       Array(body['scores']).each do |change|
         values = change.slice(*%w[heat_id slot person_id value good bad comments])
         base = change['base_updated_at']
@@ -173,15 +186,6 @@ class OfflineController < ApplicationController
           score.save!
           count += 1
         end
-      end
-
-      Array(body['cleared']).each do |change|
-        score = Score.find_by(id: change['id'], judge_id: judge)
-        next unless score
-        base = change['base_updated_at']
-        conflicts << { id: score.id, reason: 'changed' } if base && base != score.updated_at_before_type_cast
-        score.destroy!
-        count += 1
       end
 
       if (settings = body['settings']).is_a?(Hash)

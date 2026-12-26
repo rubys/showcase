@@ -145,6 +145,18 @@ class OfflineControllerTest < ActionDispatch::IntegrationTest
     assert Score.exists?(other.id)
   end
 
+  test "a score cleared and given again in the browser is kept" do
+    cleared = scores(:one)
+    seq = Score.connection.select_value("SELECT seq FROM sqlite_sequence WHERE name = 'scores'").to_i
+    local = [seq, Score.maximum(:id)].max + 1
+    given = { 'id' => nil, 'local_id' => local, 'heat_id' => cleared.heat_id, 'slot' => cleared.slot,
+      'person_id' => cleared.person_id, 'value' => 'S', 'good' => nil, 'bad' => nil, 'comments' => nil }
+    post_changes('scores' => [given],
+      'cleared' => [{ 'id' => cleared.id, 'base_updated_at' => cleared.updated_at_before_type_cast }])
+    assert_nil Score.find_by(id: cleared.id)
+    assert_equal 'S', Score.find(local).value
+  end
+
   test "scores not named are left alone" do
     untouched = scores(:two)
     stamp = untouched.updated_at
