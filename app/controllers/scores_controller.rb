@@ -784,7 +784,9 @@ class ScoresController < ApplicationController
     @results = {}
     @subjects.each do |subject|
       score = student_results[subject] || ''
-      if @style == 'radio' and @subjects.first.category != 'Solo'
+      # The table looks up each subject's score, cards and solos the subjects for each score. Styles
+      # without predefined scores, such as numbers, have no cards and always show the table.
+      if @subjects.first.category != 'Solo' && (@style != 'cards' || @scores.empty?)
         @results[subject] = score
       else
         score = student_results[subject] || ''

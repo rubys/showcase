@@ -517,6 +517,18 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_select "#heat_#{@test_heat.id}_student_#{@student.id}"
   end
 
+  test "number scores already given show in every style" do
+    @event.update!(open_scoring: '#', closed_scoring: '#')
+    @score.update!(value: '85')
+
+    [nil, 'radio', 'cards'].each do |style|
+      get judge_heat_path(@judge, @test_heat.number, style: style)
+
+      assert_response :success
+      assert_select 'input[data-score-target=score][name=?][value=?]', @test_heat.id.to_s, '85'
+    end
+  end
+
   # ===== SCORE AGGREGATION AND REPORTING TESTS =====
   
   test "by_level aggregates scores by dance level" do
