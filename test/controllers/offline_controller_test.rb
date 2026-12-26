@@ -53,6 +53,10 @@ class OfflineControllerTest < ActionDispatch::IntegrationTest
     refute_includes studios['columns'], 'default_student_package_id'
     refute_includes people['columns'], 'invoice_to_id'
     refute_includes people['columns'], 'table_id'
+    refute_includes people['columns'], 'role'
+    data['tables'].each do |table|
+      assert_empty table['columns'] - OfflineController::COLUMNS[table['name']], table['name']
+    end
     assert_includes people['columns'], 'name'
     assert_equal events['columns'].length, events['rows'].first.length
 

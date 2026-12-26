@@ -8,23 +8,85 @@ class OfflineController < ApplicationController
   # still behind the judges' authentication, and the judge is part of the URL.
   skip_before_action :verify_authenticity_token, only: [:changes]
 
-  # The tables the judges' pages read. Nothing else leaves the server: no payments, packages,
-  # questions, answers or seating.
-  TABLES = %w[
-    active_storage_attachments active_storage_blobs ages cat_extensions categories dances entries
-    events feedbacks formations heats judges levels multi_levels multis people scores solos songs
-    studios
-  ].freeze
+  # The tables the judges' pages read, each with the columns they read. Nothing else leaves the
+  # server: no payments, packages, questions, answers or seating, and none of these tables' other
+  # columns, such as contact details, prices, invoices and seating. A column added to the schema
+  # stays here until it's named in this list. The blobs' byte_size, filename and service_name
+  # aren't read, but can't be NULL.
+  COLUMNS = {
+    active_storage_attachments: %w[
+      id blob_id created_at name record_id record_type
+    ],
+    active_storage_blobs: %w[
+      id byte_size content_type created_at filename key service_name
+    ],
+    ages: %w[
+      id category created_at updated_at
+    ],
+    cat_extensions: %w[
+      id category_id created_at day duration order part start_heat time updated_at
+    ],
+    categories: %w[
+      id ballrooms created_at day duration max_heat_size name order pro split time updated_at
+      use_category_scoring
+    ],
+    dances: %w[
+      id closed_category_id col created_at heat_length multi_category_id name open_category_id
+      order pro_closed_category_id pro_multi_category_id pro_open_category_id pro_solo_category_id
+      row semi_finals solo_category_id updated_at
+    ],
+    entries: %w[
+      id age_id created_at follow_id instructor_id lead_id level_id studio_id updated_at
+    ],
+    events: %w[
+      id assign_judges backnums ballrooms closed_scoring column_order counter_color created_at
+      current_heat date heat_length heat_range_cat judge_comments location max_heat_size
+      multi_scoring name open_scoring pro_am solo_length solo_scoring student_judge_assignments
+      track_ages updated_at
+    ],
+    feedbacks: %w[
+      id abbr created_at order updated_at value
+    ],
+    formations: %w[
+      id created_at on_floor person_id solo_id updated_at
+    ],
+    heats: %w[
+      id ballroom category created_at dance_id entry_id number updated_at
+    ],
+    judges: %w[
+      id ballroom created_at person_id present review_solos show_assignments sort updated_at
+    ],
+    levels: %w[
+      id created_at name updated_at
+    ],
+    multi_levels: %w[
+      id created_at dance_id name updated_at
+    ],
+    multis: %w[
+      id created_at dance_id parent_id slot updated_at
+    ],
+    people: %w[
+      id age_id back created_at level_id name studio_id type updated_at
+    ],
+    scores: %w[
+      id bad comments created_at good heat_id judge_id person_id slot updated_at value
+    ],
+    solos: %w[
+      id artist category_override_id combo_dance_id created_at heat_id order song updated_at
+    ],
+    songs: %w[
+      id artist created_at dance_id order title updated_at
+    ],
+    studios: %w[
+      id ballroom created_at name tables updated_at
+    ],
+  }.transform_keys(&:to_s).freeze
 
-  # Columns of those tables that stay here all the same: contact details, prices, packages, invoices
-  # and seating. The judges' pages read none of them.
-  def self.withheld?(column)
-    %w[email payment_due table_id].include?(column) || column.match?(/cost|package|invoice/)
-  end
+  TABLES = COLUMNS.keys.freeze
 
   # GET /offline/:judge/data: the schema and rows of TABLES, ids included, in the order SQLite keeps
-  # them, but not their withheld columns, and their sqlite_sequence counters, so a copy loaded from this numbers new rows as this
-  # server would.
+  # them, with only the columns COLUMNS names, and their sqlite_sequence counters, so a copy loaded
+  # from this numbers new rows as this server would.
   def data
     db = ActiveRecord::Base.connection
     ddl = db.select_rows(<<~SQL)
@@ -35,7 +97,7 @@ class OfflineController < ApplicationController
 
     tables = ddl.select { |kind, table, _| kind == 'table' && TABLES.include?(table) }.map do |_, table, sql|
       result = db.select_all(%(SELECT * FROM "#{table}" ORDER BY rowid))
-      keep = result.columns.each_index.reject { |i| self.class.withheld?(result.columns[i]) }
+      keep = result.columns.each_index.select { |i| COLUMNS[table].include?(result.columns[i]) }
       {
         name: table,
         schema: sql,
