@@ -140,7 +140,7 @@ html, body {
 </video>
 <div>
 <% else %>
-<div style="background-image: url(<%= @event.counter_art.url %>); background-size: 100% 100%">
+<div style="background-image: url(&quot;<%= @event.counter_art.url %>&quot;); background-size: 100% 100%">
 <% end %>
 <% else %>
 <div class="bg-gradient-to-r from-violet-500 to-fuchsia-500">

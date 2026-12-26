@@ -13,6 +13,21 @@ class EventControllerTest < ActionDispatch::IntegrationTest
     assert_select 'h1', text: 'Event Summary'
   end
 
+  test "counter shows a picture whatever its file name" do
+    event = Event.current
+    event.counter_art.attach(io: StringIO.new('picture'), filename: "Sam's Poster & Print (1).png", content_type: 'image/png')
+
+    get public_counter_path
+    assert_response :success
+    style = css_select('div[style*="background-image"]').first['style']
+    # In quotes, as a parenthesis or an apostrophe would end or spoil a bare address
+    address = style[/url\("([^"]+)"\); background-size/, 1]
+    assert address, style
+
+    get address
+    assert_equal 'picture', response.body
+  end
+
   test "should get settings" do
     get settings_event_index_path
     assert_response :success
