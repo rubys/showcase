@@ -211,7 +211,7 @@ class ScoresController < ApplicationController
       dance_string = if heats_same_number.first.dance_id == heats_same_number.last.dance_id
         "#{heat.category} #{heat.dance.name}"
       else
-        "#{heat.category} #{heat.dance_category.name}"
+        "#{heat.category} #{Heat.shared_name(heats_same_number)}"
       end
 
       # Remove category prefix if combining open and closed
@@ -651,7 +651,7 @@ class ScoresController < ApplicationController
       if @subjects.map(&:dance_id).uniq.size == 1
         @dance = "#{@subjects.first.category} #{@subjects.first.dance.name}"
       else
-        @dance = "#{@subjects.first.category} #{@subjects.first.dance_category.name}"
+        @dance = "#{@subjects.first.category} #{Heat.shared_name(@subjects)}"
       end
       # Determine scoring type for this heat
       scoring_type = @event.scoring_for(category)

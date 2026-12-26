@@ -87,6 +87,12 @@ class Heat < ApplicationRecord
     end
   end
 
+  # What to call heats of several dances danced together: the first category found, as a dance may be
+  # in none, or else the first dance.
+  def self.shared_name(heats)
+    (heats.lazy.filter_map(&:dance_category).first || heats.first.dance).name
+  end
+
   def lead
     entry.lead
   end

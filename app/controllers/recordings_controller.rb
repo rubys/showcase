@@ -30,7 +30,7 @@ class RecordingsController < ApplicationController
       if @subjects.first.dance_id == @subjects.last.dance_id
         @dance = "#{@subjects.first.category} #{@subjects.first.dance.name}"
       else
-        @dance = "#{@subjects.first.category} #{@subjects.first.dance_category.name}"
+        @dance = "#{@subjects.first.category} #{Heat.shared_name(@subjects)}"
       end
       
       if @combine_open_and_closed and %w(Open Closed).include? category

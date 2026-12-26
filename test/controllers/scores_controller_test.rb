@@ -529,6 +529,36 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "heat with several dances opens when the first is in no category" do
+    dance = Dance.create!(name: 'Samba', order: 1020)
+    first = Heat.create!(number: 21, entry: @entry, dance: dance, category: 'Closed')
+    Heat.create!(number: 21, entry: @entry, dance: dances(:rumba), category: 'Closed')
+    assert_nil first.dance_category
+
+    get judge_heat_path(@judge, 21)
+    assert_response :success
+    assert_select 'h1', /Closed #{categories(:three).name}/
+
+    get recording_heat_path(judge: @judge, heat: 21)
+    assert_response :success
+
+    get "/scores/#{@judge.id}/heats/data"
+    assert_response :success
+    heats = response.parsed_body['heats'].select {|heat| heat['number'] == 21}
+    assert_equal ["Closed #{categories(:three).name}"], heats.map {|heat| heat['dance_string']}.uniq
+  end
+
+  test "heat with several dances opens when none are in a category" do
+    %w(Samba Jive).each_with_index do |name, i|
+      dance = Dance.create!(name: name, order: 1020 + i)
+      Heat.create!(number: 21, entry: @entry, dance: dance, category: 'Closed')
+    end
+
+    get judge_heat_path(@judge, 21)
+    assert_response :success
+    assert_select 'h1', /Closed Samba/
+  end
+
   # ===== SCORE AGGREGATION AND REPORTING TESTS =====
   
   test "by_level aggregates scores by dance level" do
