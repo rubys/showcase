@@ -383,17 +383,8 @@ class ScoresController < ApplicationController
       select {|score| score.heat_id.positive? && (score.value || score.comments || score.good || score.bad)}.
       group_by {|score| score.heat.number}
 
-    count = all_heats.group_by(&:number).transform_values(&:count)
-
     # Compute missed heats (heats judge should have scored but didn't)
-    if assign_judges && Score.where(judge: judge).any?
-      missed = Score.includes(:heat).where(judge: judge, good: nil, bad: nil, value: nil).distinct.pluck(:number)
-      missed += Solo.includes(:heat).map {|solo| solo.heat.number}.select {|number| !scored[number]}
-    else
-      missed = all_heats.map(&:number).uniq.select do |number|
-        !scored[number] || scored[number].length != count[number]
-      end
-    end
+    missed = unfinished_heats(judge, scored, assign_judges)
 
     # Find unassigned heats (heats with no scores), excluding category-scored categories
     if assign_judges
@@ -1853,6 +1844,59 @@ class ScoresController < ApplicationController
       end
     end
 
+    # Numbers of the heats this judge has yet to finish, as Heat#number gives them. When judges are
+    # assigned couples, only a judge's own couples count.
+    # scored: this judge's scores that say something, by heat number
+    def unfinished_heats(judge, scored, assigned)
+      multi = Heat.where(category: 'Multi', number: 1..).distinct.pluck(:number)
+      multi = Heat.where(number: multi).order(:id).includes(dance: { multi_dances: :parent }).to_a.group_by(&:number)
+
+      if assigned && Score.where(judge: judge).any?
+        mine = Score.includes(:heat).where(judge: judge, heat_id: 1..).group_by { |score| score.heat.number }
+        unfinished = mine.reject do |number, scores|
+          given = scores.select { |score| score.value || score.good || score.bad }
+          if multi[number]
+            ids = scores.map(&:heat_id)
+            multi_scored?(multi[number], given, couples: multi[number].select { |heat| ids.include? heat.id })
+          else
+            given.length == scores.length
+          end
+        end
+
+        unfinished.keys + Solo.includes(:heat).map { |solo| solo.heat.number }.reject { |number| scored[number] }
+      else
+        couples = Heat.where(number: 1..).pluck(:number, :id).group_by(&:first)
+        couples.transform_keys { |number| number.to_i == number ? number.to_i : number }.reject do |number, ids|
+          scores = scored[number]
+          next false unless scores
+          next multi_scored?(multi[number], scores) if multi[number]
+          (ids.map(&:last) - scores.map(&:heat_id)).empty?
+        end.keys
+      end
+    end
+
+    # Has a judge scored every dance of a multi-dance heat?
+    def multi_scored?(heats, scores, couples: heats)
+      dance = heats.first.dance
+      length = (dance.multi_dances.first&.parent || dance).heat_length if heats.first.category == 'Multi'
+      slots = scores.group_by(&:heat_id).transform_values { |list| list.map(&:slot) }
+
+      # One score each
+      return couples.all? { |heat| slots[heat.id] } unless length&.positive?
+
+      # With a semi-final, couples without a score weren't called back. Opening a final ranks everybody
+      # in it, so it's enough that each dance of both has scores.
+      if heats.group_by(&:dance_id).values.map(&:length).max > 8 && dance.uses_scrutineering? &&
+          all_splits_complete?(heats, heats.first.number)
+        return ((1..length * 2).to_a - scores.map(&:slot)).empty?
+      end
+
+      # A score without a slot is for the whole heat
+      couples.all? do |heat|
+        slots[heat.id] && (slots[heat.id].include?(nil) || ((1..length).to_a - slots[heat.id]).empty?)
+      end
+    end
+
     # Setup instance variables for heatlist view (shared by heatlist and spa actions)
     def setup_heatlist_data
       event = Event.current
@@ -1885,17 +1929,7 @@ class ScoresController < ApplicationController
       @scored = Score.includes(:heat).where(judge: @judge).
         select {|score| score.heat_id.positive? && (score.value || score.comments || score.good || score.bad)}.
         group_by {|score| score.heat.number}
-      @count = Heat.all.where(number: 1..).order(:number).group(:number).includes(:dance).count
-
-      if @assign_judges and Score.where(judge: @judge).any?
-        @missed = Score.includes(:heat).where(judge: @judge, good: nil, bad: nil, value: nil).distinct.pluck(:number)
-        @missed += Solo.includes(:heat).map {|solo| solo.heat.number}.select {|number| !@scored[number]}
-      else
-        @missed = Heat.distinct.pluck(:number).select do |number|
-          number = number.to_i == number ? number.to_i : number
-          !@scored[number] || @scored[number].length != @count[number.to_f]
-        end
-      end
+      @missed = unfinished_heats(@judge, @scored, @assign_judges)
 
       @show_solos = @judge&.judge&.review_solos&.downcase
 

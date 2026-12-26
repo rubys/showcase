@@ -56,6 +56,36 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
+  def multi_dance_heats(couples:, dances:, semi_finals: false)
+    dance = Dance.create!(name: 'Three Dance', heat_length: dances, semi_finals: semi_finals, order: 1010)
+    Array.new(couples) do
+      entry = Entry.create!(lead: @instructor, follow: @student, age: @age, level: @level)
+      Heat.create!(number: 20, entry: entry, dance: dance, category: 'Multi')
+    end
+  end
+
+  def score_dance(heat, slot, value = '1')
+    Score.create!(heat: heat, judge: @judge, slot: slot, value: value)
+  end
+
+  # Both the heat list and the data the offline app draws it from.
+  def assert_finished(heat)
+    get judge_heatlist_path(@judge)
+    assert_select "tr#heat_#{heat.id}.text-slate-400"
+    assert_select "tr#heat_#{heat.id} span", text: '*', count: 0
+
+    get judge_heats_data_path(judge: @judge), as: :json
+    assert_not_includes JSON.parse(@response.body)["missed"], heat.number
+  end
+
+  def assert_unfinished(heat)
+    get judge_heatlist_path(@judge)
+    assert_select "tr#heat_#{heat.id}.text-slate-400 span", text: '*', count: 1
+
+    get judge_heats_data_path(judge: @judge), as: :json
+    assert_includes JSON.parse(@response.body)["missed"], heat.number
+  end
+
   # ===== BASIC INTERFACE TESTS =====
   
   test "heatlist displays judge's agenda and navigation" do
@@ -79,6 +109,58 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
 
     # every couple in the heat is scored, so nothing is missing
     assert_select "tr#heat_#{@test_heat.id} span", text: '*', count: 0
+  end
+
+  test "a multi-dance heat is finished once every couple is scored in every dance" do
+    heats = multi_dance_heats(couples: 2, dances: 3)
+
+    (1..2).each { |slot| heats.each { |heat| score_dance(heat, slot) } }
+    assert_unfinished heats.first
+
+    score_dance(heats.first, 3)
+    assert_unfinished heats.first
+
+    score_dance(heats.last, 3)
+    assert_finished heats.first
+  end
+
+  test "extra scores for one couple don't stand in for another's" do
+    heats = multi_dance_heats(couples: 2, dances: 2)
+    (1..2).each { |slot| score_dance(heats.first, slot) }
+
+    assert_unfinished heats.first
+  end
+
+  test "scores that name no dance count for the whole multi-dance heat" do
+    heats = multi_dance_heats(couples: 2, dances: 3)
+    heats.each { |heat| score_dance(heat, nil) }
+
+    assert_finished heats.first
+  end
+
+  test "a semi-final doesn't need every couple called back" do
+    heats = multi_dance_heats(couples: 9, dances: 2, semi_finals: true)
+
+    (1..2).each { |slot| heats.first(6).each { |heat| score_dance(heat, slot, '1') } }
+    assert_unfinished heats.first # the final is still to come
+
+    (3..4).each { |slot| heats.first(6).each_with_index { |heat, i| score_dance(heat, slot, (i + 1).to_s) } }
+    assert_finished heats.first
+  end
+
+  test "a multi-dance heat with assigned judges is finished once the judge's own couples are scored" do
+    @event.update!(assign_judges: 1)
+    other = Person.create!(name: 'Second, Judge', type: 'Judge', studio: @judge.studio)
+    mine, theirs = multi_dance_heats(couples: 2, dances: 2)
+    # what assigning judges creates
+    Score.create!(heat: mine, judge: @judge)
+    Score.create!(heat: theirs, judge: other)
+
+    score_dance(mine, 1)
+    assert_unfinished mine
+
+    score_dance(mine, 2)
+    assert_finished mine
   end
 
   test "heats data names scored heats by the number JavaScript looks up" do
