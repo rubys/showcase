@@ -2414,7 +2414,8 @@ class ScoresController < ApplicationController
             heats.each do |heat|
               if subject_ids.include?(heat.id) && !matched_ids.include?(heat.id)
                 matched_ids.add(heat.id)
-                result[ballroom] << subjects.find { |s| s.id == heat.id }
+                # Category scoring lists a couple once for each student
+                result[ballroom].concat(subjects.select { |s| s.id == heat.id })
               end
             end
           end

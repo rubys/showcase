@@ -580,6 +580,20 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_select "tr[data-student-id=?] input[value='2'][checked]", @student.id.to_s
   end
 
+  test "category scoring lists both students of a couple in rotating ballrooms" do
+    @event.update!(student_judge_assignments: true, open_scoring: '1', closed_scoring: '1', ballrooms: 5)
+    categories(:one).update!(use_category_scoring: true, ballrooms: nil)
+    partner = Person.create!(name: 'Partner, Pat', studio: @student.studio, type: 'Student', level: @level)
+    entry = Entry.create!(lead: @student, follow: partner, instructor: @instructor, age: @age, level: @level)
+    heat = Heat.create!(number: 31, entry: entry, dance: @dance, category: 'Closed')
+
+    get judge_heat_path(@judge, 31)
+    assert_response :success
+    [@student, partner].each do |student|
+      assert_select "tr#heat_#{heat.id}_student_#{student.id}[data-student-id='#{student.id}']", 1
+    end
+  end
+
   test "couples scored before the event show in gray however its date is written" do
     @event.update!(assign_judges: 1)
     Judge.find_or_create_by!(person: @judge).update!(show_assignments: 'mixed')
