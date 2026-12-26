@@ -559,6 +559,27 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_select 'h1', /Closed Samba/
   end
 
+  test "category scoring works in a later part of a split category" do
+    @event.update!(student_judge_assignments: true, open_scoring: '1', closed_scoring: '1')
+    category = categories(:one)
+    category.update!(use_category_scoring: true, split: '5')
+    category.extensions.delete_all
+    CatExtension.create!(category: category, part: 2, order: 1030, start_heat: @test_heat.number)
+    assert_instance_of CatExtension, @test_heat.reload.dance_category
+
+    # Scores are kept for the category, whichever part the heat is in
+    post post_score_path(judge: @judge), params: { heat: @test_heat.id, score: '2' }, as: :json
+    assert_response :success
+    post post_feedback_path(judge: @judge), params: { heat: @test_heat.id, bad: 'F' }, as: :json
+    assert_response :success
+    scores = Score.where(judge: @judge, person_id: @student.id)
+    assert_equal [[-category.id, '2', 'F']], scores.pluck(:heat_id, :good, :bad)
+
+    get judge_heat_path(@judge, @test_heat.number)
+    assert_response :success
+    assert_select "tr[data-student-id=?] input[value='2'][checked]", @student.id.to_s
+  end
+
   # ===== SCORE AGGREGATION AND REPORTING TESTS =====
   
   test "by_level aggregates scores by dance level" do

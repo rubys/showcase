@@ -675,7 +675,7 @@ class ScoresController < ApplicationController
 
     if @category_scoring_enabled
       # Store category metadata for use in view and post action
-      @category_id = category.id
+      @category_id = category.base_category.id
 
       # Build list of all students in this heat (handles amateur couples)
       # Maps heat_id -> array of {student: Person, role: 'lead'/'follow'}
@@ -1064,7 +1064,7 @@ class ScoresController < ApplicationController
       retry_transaction do
         score = Score.find_or_create_by(
           judge_id: judge.id,
-          heat_id: -category.id,  # Negative ID for category scores
+          heat_id: -category.base_category.id,  # Negative ID for category scores, shared by all its parts
           person_id: student.id
         )
 
@@ -1254,7 +1254,7 @@ class ScoresController < ApplicationController
 
       score = Score.find_or_create_by(
         judge_id: judge.id,
-        heat_id: -category.id,  # Negative ID for category scores
+        heat_id: -category.base_category.id,  # Negative ID for category scores, shared by all its parts
         person_id: student.id
       )
     else

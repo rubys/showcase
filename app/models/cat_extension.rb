@@ -21,6 +21,10 @@ class CatExtension < ApplicationRecord
     category.routines
   end
 
+  def use_category_scoring
+    category.use_category_scoring
+  end
+
   def locked
     category.locked
   end
