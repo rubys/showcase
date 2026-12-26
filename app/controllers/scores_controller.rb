@@ -1110,6 +1110,17 @@ class ScoresController < ApplicationController
       # Per-heat scoring (existing behavior)
       retry_transaction do
         score = Score.find_or_create_by(judge_id: judge.id, heat_id: heat.id, slot: slot)
+
+        # Solo heats with 4-part scoring use JSON to store multiple named scores
+        parts = nil
+        if params[:name] && heat.category == 'Solo' && Event.current.solo_scoring == '4'
+          parts = score.value&.start_with?('{') ? JSON.parse(score.value) : {}
+          parts[params[:name]] = params[:score]
+        end
+
+        # Clearing one part leaves the others
+        scored = parts ? parts.values.any?(&:present?) : params[:score].present?
+
         if ApplicationRecord.readonly?
           render json: 'database is readonly', status: :service_unavailable
         elsif params[:comments]
@@ -1125,16 +1136,9 @@ class ScoresController < ApplicationController
           else
             render json: score.errors, status: :unprocessable_content
           end
-        elsif not params[:score].blank? or not score.comments.blank? or Event.current.assign_judges > 0
-          if params[:name] && heat.category == 'Solo' && Event.current.solo_scoring == '4'
-            # Solo heats with 4-part scoring use JSON to store multiple named scores
-            value = score.value&.start_with?('{') ? JSON.parse(score.value) : {}
-            value[params[:name]] = params[:score]
-            score.value = value.to_json
-          else
-            # All other scoring types (including solo with single score) store plain values
-            score.value = params[:score]
-          end
+        elsif scored or not score.comments.blank? or Event.current.assign_judges > 0
+          # All other scoring types (including solo with single score) store plain values
+          score.value = parts ? parts.to_json : params[:score]
 
           if score.save
             render json: score.as_json

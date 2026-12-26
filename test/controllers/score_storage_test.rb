@@ -42,6 +42,26 @@ class ScoreStorageTest < ActionDispatch::IntegrationTest
     assert_not score.value.start_with?('{'), "Letter score should not be JSON"
   end
 
+  test "clearing one part of a 4-part solo score keeps the others" do
+    @event.update!(solo_scoring: '4', assign_judges: 0)
+    solo_heat = heats(:three)
+    send_part = ->(name, score) do
+      post post_score_path(@judge), params: { heat: solo_heat.id, score: score, name: name }, as: :json
+      assert_response :success
+    end
+    saved = -> { Score.find_by(heat: solo_heat, judge: @judge) }
+
+    send_part.('technique', '22')
+    send_part.('execution', '23')
+    send_part.('execution', '')
+    assert_equal '22', JSON.parse(saved.().value)['technique']
+    assert JSON.parse(saved.().value)['execution'].blank?
+
+    # Once every part is cleared, there's nothing left to keep
+    send_part.('technique', '')
+    assert_nil saved.()
+  end
+
   test "4-part solo scoring stores JSON when enabled" do
     @event.update!(solo_scoring: '4')
     solo_heat = heats(:three)  # This is marked as Solo category
