@@ -594,6 +594,24 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a final opens when judges score whole categories" do
+    @event.update!(student_judge_assignments: true)
+    category = categories(:one)
+    category.update!(use_category_scoring: true)
+    dance = Dance.create!(name: 'Smooth Final', order: 9001, heat_length: 2, semi_finals: true, multi_category: category)
+    partner = Person.create!(name: 'Partner, Pat', studio: @student.studio, type: 'Student', level: @level)
+    couples = [Entry.create!(lead: @instructor, follow: @student, age: @age, level: @level),
+      Entry.create!(lead: @student, follow: partner, instructor: @instructor, age: @age, level: @level)]
+    heats = couples.map {|entry| Heat.create!(number: 32, entry: entry, dance: dance, category: 'Multi')}
+
+    get judge_heat_slot_path(judge: @judge, heat: 32, slot: 3)
+    assert_response :success
+    # Couples are ranked, not students
+    assert_select 'tr[data-drag-id]', 2
+    heats.each {|heat| assert_select "tr#heat_#{heat.id}[data-drag-id='#{heat.id}']", 1}
+    assert_equal %w[1 2], Score.where(judge: @judge, heat: heats, slot: 3).pluck(:value).sort
+  end
+
   test "couples scored before the event show in gray however its date is written" do
     @event.update!(assign_judges: 1)
     Judge.find_or_create_by!(person: @judge).update!(show_assignments: 'mixed')

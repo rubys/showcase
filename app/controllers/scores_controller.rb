@@ -671,10 +671,11 @@ class ScoresController < ApplicationController
       end
     end
 
-    # Check if category scoring is enabled for this heat's category
+    # Check if category scoring is enabled for this heat's category.
+    # A final ranks couples, and its ranks are kept by heat.
     category = @heat.dance_category
     @category_scoring_enabled = @event.student_judge_assignments &&
-      category&.use_category_scoring
+      category&.use_category_scoring && !@final
 
     if @category_scoring_enabled
       # Store category metadata for use in view and post action
