@@ -65,6 +65,60 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     assert_select 'body'  # Basic page structure
   end
   
+  test "heatlist shows scored heats in gray" do
+    unscored = Heat.create!(number: 11, entry: @entry, dance: @dance, category: 'Closed')
+    fractional = Heat.create!(number: 11.5, entry: @entry, dance: @dance, category: 'Closed')
+    Score.create!(heat: fractional, judge: @judge, value: 'G')
+
+    get judge_heatlist_path(@judge)
+
+    assert_response :success
+    assert_select "tr#heat_#{@test_heat.id}.text-slate-400"
+    assert_select "tr#heat_#{fractional.id}.text-slate-400"
+    assert_select "tr#heat_#{unscored.id}.text-black"
+
+    # every couple in the heat is scored, so nothing is missing
+    assert_select "tr#heat_#{@test_heat.id} span", text: '*', count: 0
+  end
+
+  test "heats data names scored heats by the number JavaScript looks up" do
+    fractional = Heat.create!(number: 11.5, entry: @entry, dance: @dance, category: 'Closed')
+    Score.create!(heat: fractional, judge: @judge, value: 'G')
+
+    get judge_heats_data_path(judge: @judge), as: :json
+
+    data = JSON.parse(@response.body)
+    assert_includes data["scored"].keys, "10"
+    assert_includes data["scored"].keys, "11.5"
+    assert_not_includes data["scored"].keys, "10.0"
+    assert_not_includes data["missed"], 10
+    assert_not_includes data["missed"], 11.5
+  end
+
+  test "heatlist marks heats with some couples not yet scored" do
+    Heat.create!(number: @test_heat.number, entry: @entry, dance: @dance, category: 'Closed')
+
+    get judge_heatlist_path(@judge)
+
+    assert_select "tr#heat_#{@test_heat.id}.text-slate-400 span", text: '*', count: 1
+  end
+
+  test "heatlist shows scored solos in gray when judges are assigned" do
+    @event.update!(assign_judges: 1)
+    Person.create!(name: 'Second, Judge', type: 'Judge', studio: @judge.studio)
+    solo_heat = Heat.create!(number: 12, entry: @entry, dance: @dance, category: 'Solo')
+    Solo.create!(heat: solo_heat, order: 1001)
+    Score.create!(heat: solo_heat, judge: @judge, value: '90')
+    unscored = Heat.create!(number: 13, entry: @entry, dance: @dance, category: 'Solo')
+    Solo.create!(heat: unscored, order: 1002)
+
+    get judge_heatlist_path(@judge)
+
+    assert_select "tr#heat_#{solo_heat.id}.text-slate-400"
+    assert_select "tr#heat_#{solo_heat.id} span", text: '*', count: 0
+    assert_select "tr#heat_#{unscored.id}.text-black"
+  end
+
   test "heat interface displays scoring form for specific heat" do
     get judge_heat_path(@judge, @test_heat.number)
     

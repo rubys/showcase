@@ -378,20 +378,20 @@ class ScoresController < ApplicationController
     end
 
     # Compute scored heats (heats with actual score data from this judge)
+    # Keyed by Heat#number, which is an Integer for whole numbers, so that JavaScript finds "12", not "12.0"
     scored = Score.includes(:heat).where(judge: judge).
       select {|score| score.heat_id.positive? && (score.value || score.comments || score.good || score.bad)}.
-      group_by {|score| score.heat.number.to_f}
+      group_by {|score| score.heat.number}
 
     count = all_heats.group_by(&:number).transform_values(&:count)
 
     # Compute missed heats (heats judge should have scored but didn't)
     if assign_judges && Score.where(judge: judge).any?
       missed = Score.includes(:heat).where(judge: judge, good: nil, bad: nil, value: nil).distinct.pluck(:number)
-      missed += Solo.includes(:heat).pluck(:number).select {|number| !scored[number]}
+      missed += Solo.includes(:heat).map {|solo| solo.heat.number}.select {|number| !scored[number]}
     else
       missed = all_heats.map(&:number).uniq.select do |number|
-        number_float = number.to_i == number ? number.to_i : number
-        !scored[number_float] || scored[number_float].length != count[number_float]
+        !scored[number] || scored[number].length != count[number]
       end
     end
 
@@ -476,7 +476,7 @@ class ScoresController < ApplicationController
       # Heat list specific data
       agenda: agenda,
       unassigned: unassigned,
-      scored: scored.transform_keys(&:to_s),  # Convert float keys to strings for JSON
+      scored: scored.transform_keys(&:to_s),  # JSON keys are strings
       missed: missed,
       style: params[:style] || 'radio',
       sort: judge.sort_order || 'back',
@@ -1881,14 +1881,15 @@ class ScoresController < ApplicationController
         end
       end
 
+      # Keyed by Heat#number, which is an Integer for whole numbers: 12, not 12.0, as hash keys differ
       @scored = Score.includes(:heat).where(judge: @judge).
         select {|score| score.heat_id.positive? && (score.value || score.comments || score.good || score.bad)}.
-        group_by {|score| score.heat.number.to_f}
+        group_by {|score| score.heat.number}
       @count = Heat.all.where(number: 1..).order(:number).group(:number).includes(:dance).count
 
       if @assign_judges and Score.where(judge: @judge).any?
         @missed = Score.includes(:heat).where(judge: @judge, good: nil, bad: nil, value: nil).distinct.pluck(:number)
-        @missed += Solo.includes(:heat).pluck(:number).select {|number| !@scored[number]}
+        @missed += Solo.includes(:heat).map {|solo| solo.heat.number}.select {|number| !@scored[number]}
       else
         @missed = Heat.distinct.pluck(:number).select do |number|
           number = number.to_i == number ? number.to_i : number
