@@ -28,6 +28,27 @@ class EventControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'picture', response.body
   end
 
+  test "counter names everyone in a formation" do
+    studio = studios(:one)
+    nobody = Person.find_by(id: 0) || Person.create!(id: 0, name: 'Nobody', type: 'Student', studio: studios(:zero), level: levels(:one))
+    entry = Entry.new(lead: nobody, follow: nobody, instructor: people(:instructor1), age: ages(:one), level: levels(:one))
+    entry.save!(validate: false)
+    heat = Heat.new(number: 77, entry: entry, dance: dances(:waltz), category: 'Solo')
+    heat.save!(validate: false)
+    solo = Solo.create!(heat: heat, order: 9001)
+    %w[Ann Bob].each {|name| Formation.create!(solo: solo, on_floor: true, person: Person.create!(name: "Dancer, #{name}", type: 'Student', studio: studio, level: levels(:one)))}
+    Event.current.update!(current_heat: 77)
+
+    get public_counter_path
+    assert_equal 'Ann Dancer & Bob Dancer', css_select('.counter-couple').text.squish
+
+    # With a lead and follow, they come first
+    entry.update_columns(lead_id: people(:student_one).id, follow_id: people(:instructor1).id)
+    get public_counter_path
+    names = [people(:student_one), people(:instructor1)].map(&:display_name)
+    assert_equal [*names, 'Ann Dancer', 'Bob Dancer'].join(' & '), css_select('.counter-couple').text.squish
+  end
+
   test "should get settings" do
     get settings_event_index_path
     assert_response :success

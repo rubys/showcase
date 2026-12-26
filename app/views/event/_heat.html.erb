@@ -9,12 +9,8 @@
       <% lead = heat.entry.lead; follow = heat.entry.follow %>
       <% if heat.category == 'Solo' %>
         <span class="counter-couple">
-          <%= [lead, follow].select { |p| p.id != 0 }.map(&:display_name).join(' & ') %>
-          <% if heat.solo %>
-            <% heat.solo.formations.select(&:on_floor).each do |f| %>
-              & <%= f.person.display_name %>
-            <% end %>
-          <% end %>
+          <% dancers = [lead, follow] + heat.solo&.formations.to_a.select(&:on_floor).map(&:person) %>
+          <%= dancers.select { |p| p.id != 0 }.map(&:display_name).join(' & ') %>
         </span>
       <% else %>
         <%
