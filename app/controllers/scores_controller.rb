@@ -2164,7 +2164,7 @@ class ScoresController < ApplicationController
     # Process callback data for a single heat within a dance
     def process_heat_for_callbacks(dance, heat_number, heat_numbers, namesakes)
       heading = dance.name
-      heading += " - Heat #{heat_number}" if heat_numbers.length > 1 || namesakes.any?
+      heading += " - Heat #{heat_number.to_i == heat_number ? heat_number.to_i : heat_number}" if heat_numbers.length > 1 || namesakes.any?
       if namesakes.any? {|other| @scored_heats[other.id].include? heat_number}
         part = MultiLevel.find_by(dance: dance)&.name
         heading += " (#{part})" if part

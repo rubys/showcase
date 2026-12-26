@@ -1347,8 +1347,20 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     get callbacks_scores_path
     assert_response :success
     headings = css_select('#callbacks-scores h2').map {|h2| h2.text.strip}.grep(/Split Smooth/)
-    assert_equal ['Split Smooth - Heat 501.0 (Bronze)', 'Split Smooth - Heat 501.0 (Silver)', 'Split Smooth - Heat 502.0'], headings.sort
+    assert_equal ['Split Smooth - Heat 501 (Bronze)', 'Split Smooth - Heat 501 (Silver)', 'Split Smooth - Heat 502'], headings.sort
     %w[Bronze Silver Gold].each {|part| assert_select '#callbacks-scores td', "#{part} Lead"}
+  end
+
+  test "callbacks writes whole heat numbers without a decimal" do
+    dance = Dance.create!(name: 'Twice', order: 9001, heat_length: 1, semi_finals: true)
+    [601, 602.5].each do |number|
+      heat = Heat.create!(number: number, entry: entries(:one), dance: dance, category: 'Multi')
+      [1, 2].each {|slot| Score.create!(judge: @judge, heat: heat, slot: slot, value: '1')}
+    end
+
+    get callbacks_scores_path
+    assert_equal ['Twice - Heat 601', 'Twice - Heat 602.5'],
+      css_select('#callbacks-scores h2').map {|h2| h2.text.strip}.grep(/Twice/)
   end
 
   test "callbacks displays multiple heats for same dance" do
