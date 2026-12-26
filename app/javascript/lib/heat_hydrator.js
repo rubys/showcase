@@ -204,6 +204,9 @@ export function buildHeatTemplateData(heatNumber, rawData, style) {
   const categoryRecord = categoryId && rawData.categories ? rawData.categories[categoryId] : null
   const categoryScoringEnabled = event.student_judge_assignments && categoryRecord?.use_category_scoring
 
+  // Solos can share a number. They're listed before category scoring gives each student a row.
+  const solos = category === 'Solo' ? hydratedHeats : []
+
   // Apply category scoring expansion if enabled
   if (categoryScoringEnabled) {
     const expandedSubjects = []
@@ -333,6 +336,16 @@ export function buildHeatTemplateData(heatNumber, rawData, style) {
     }
   })
 
+  // Scores for solos go by heat. Category scores keep the score in good.
+  const soloScores = {}
+  if (category === 'Solo') {
+    hydratedHeats.forEach(heat => {
+      (heat.scores || []).filter(score => score.judge_id === judge.id).forEach(score => {
+        soloScores[heat.id] = categoryScoringEnabled ? score.good : score.value
+      })
+    })
+  }
+
   // Build data structure matching what the template expects
   return {
     event: event,
@@ -340,6 +353,8 @@ export function buildHeatTemplateData(heatNumber, rawData, style) {
     number: heatNumber,
     style: style,
     subjects: hydratedHeats,
+    solos: solos,
+    solo_scores: soloScores,
     heat: primaryHeat,
     dance: primaryHeat.dance_string,  // Use pre-computed dance string from server (e.g., "Closed Milonga")
     scoring: scoring,
@@ -368,7 +383,7 @@ export function buildHeatTemplateData(heatNumber, rawData, style) {
     category_scoring_enabled: categoryScoringEnabled,
     category_score_assignments: categoryScoreAssignments,
     judge_present: judge.present || false,
-    results: {},  // Empty results object for solo scoring
+    results: {},
     // Server-computed paths (respects RAILS_APP_SCOPE)
     feedbacks_path: rawData.paths?.feedbacks,
     post_score_path: rawData.paths?.post_score,

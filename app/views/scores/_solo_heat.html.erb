@@ -1,7 +1,11 @@
+  <%# There may be more than one solo with this number: show each with its own comments and scores. %>
+  <div class="grow mx-auto md:w-2/3 w-full flex flex-col text-xl<% if @solos.length > 1 %> overflow-y-auto<% end %>">
+  <div class="hidden text-red-600 text-4xl" data-score-target="error"></div>
+
+  <% @solos.each do |heat| %>
     <%
-    # Hydrate lead and follow from subjects (for JS rendering)
-    lead = @subjects.first&.entry&.lead || @heat.lead
-    follow = @subjects.first&.entry&.follow || @heat.follow
+    lead = heat.entry.lead
+    follow = heat.entry.follow
 
     if lead.id == 0
       dancers = []
@@ -11,25 +15,16 @@
       dancers = [follow, lead]
     end
 
-    # Build person lookup from subjects for hydration
-    people_by_id = {}
-    @subjects.each do |subject|
-      people_by_id[subject.entry.lead.id] = subject.entry.lead if subject.entry.lead
-      people_by_id[subject.entry.follow.id] = subject.entry.follow if subject.entry.follow
-    end
-
-    @heat.solo.formations.each do |formation|
+    heat.solo.formations.each do |formation|
       if formation.on_floor
-        person = people_by_id[formation.person_id] || formation.person
-        dancers << person
+        dancers << formation.person
       end
     end
 
-
     if dancers.first
       studio = dancers.first.studio.name
-    elsif @heat.entry.instructor
-      studio = @heat.entry.instructor.studio.name
+    elsif heat.entry.instructor
+      studio = heat.entry.instructor.studio.name
     else
       studio = ''
     end
@@ -50,42 +45,44 @@
     end
   %>
 
-  <div class="grow mx-auto md:w-2/3 w-full flex flex-col text-xl">
-  <div class="hidden text-red-600 text-4xl" data-score-target="error"></div>
+  <div class="grow flex flex-col<% if @solos.length > 1 %> shrink-0 mb-8<% end %>" data-solo="<%= heat.id %>">
+  <% if @solos.length > 1 %>
+  <h2 class="font-bold text-2xl mb-2"><%= heat.dance.name %><% if heat.solo.combo_dance_id %> / <%= heat.solo.combo_dance.name %><% end %></h2>
+  <% end %>
 
   <div class="mb-4">
   <div class="float-right"><b>Studio</b>: <%= studio %></div>
-  <div><b >Level</b>: <%= @heat.entry.level_name %></div>
+  <div><b >Level</b>: <%= heat.entry.level_name %></div>
   <div class="clear-both"></div>
   </div>
 
   <div class="mb-4"><span><b>Names</b>:&nbsp;</span><span><%= dancers %></span></div>
 
   <% if @style == 'emcee' %>
-  <% unless @heat.solo.song.blank? %>
+  <% unless heat.solo.song.blank? %>
   <div class="mb-4">
-  <div><b >Song</b>: <%= @heat.solo.song %></div>
+  <div><b >Song</b>: <%= heat.solo.song %></div>
   </div>
   <% end %>
-  <% unless @heat.solo.artist.blank? %>
+  <% unless heat.solo.artist.blank? %>
   <div class="mb-4">
-  <div><b >Artist</b>: <%= @heat.solo.artist %></div>
+  <div><b >Artist</b>: <%= heat.solo.artist %></div>
   </div>
   <% end %>
   <% else %>
   <label><b>Comments:</b></label>
-  <textarea disabled data-score-target="comments" data-heat="<%= @heat.id %>"
+  <textarea disabled data-score-target="comments" data-heat="<%= heat.id %>"
     class="grow block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full"
-  ><%= @comments.is_a?(Hash) ? @comments[@subjects.first.id] : @comments %></textarea>
+  ><%= @comments[heat.id] %></textarea>
 
   <div>
   <div class="float-right mt-4">
   <% if @event.solo_scoring == '1' %>
   <b>Score:</b>
-  <input disabled data-score-target="score" value="<%= @results.keys.first %>" type="number" min="0" max="100"
+  <input disabled data-score-target="score" value="<%= @solo_scores[heat.id] %>" type="number" min="0" max="100"
     class="border-2 border-black invalid:border-red-600 w-40 h-24 text-6xl text-center"/>
   <% else %>
-  <% result_key = @results.keys.first %>
+  <% result_key = @solo_scores[heat.id] %>
   <% results = result_key && result_key.start_with?('{') ? JSON.parse(result_key) : {} %>
   <div class="grid grid-cols-4 gap-2">
   <div>
@@ -112,6 +109,8 @@
   <% end %>
   </div>
   <div class="clear-both"></div>
+  </div>
+  <% end %>
   </div>
   <% end %>
 

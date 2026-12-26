@@ -608,6 +608,9 @@ class ScoresController < ApplicationController
 
     @heat = @subjects.first
 
+    # Usually one, but solos can share a number. In the same order as other couples.
+    @solos = category == 'Solo' ? @subjects.sort_by {|heat| [heat.dance_id, heat.entry.lead.back || 0]} : []
+
     slots = @slot
 
     # Only apply scrutineering logic for Multi category heats where all splits are complete
@@ -781,10 +784,13 @@ class ScoresController < ApplicationController
         select {|heat, value| value}.to_h
     end
 
+    # Solos go by heat, even if category scoring lists each student of a couple
+    @solo_scores = @solos.empty? ? {} : student_results.to_h {|heat, value| [heat.id, value]}
+
     @results = {}
     @subjects.each do |subject|
       score = student_results[subject] || ''
-      # The table looks up each subject's score, cards and solos the subjects for each score. Styles
+      # The table looks up each subject's score, cards the subjects for each score. Styles
       # without predefined scores, such as numbers, have no cards and always show the table.
       if @subjects.first.category != 'Solo' && (@style != 'cards' || @scores.empty?)
         @results[subject] = score
@@ -829,7 +835,8 @@ class ScoresController < ApplicationController
     @scores << '' unless @scores.length == 0
 
     if @heat.category == 'Solo'
-      @comments = Score.find_by(judge: @judge, heat: @subjects.first)&.comments
+      @comments = Score.where(judge: @judge, heat: @solos).
+        map {|score| [score.heat_id, score.comments]}.to_h
     else
       @comments = Score.where(judge: @judge, heat: @subjects).
         map {|score| [score.heat_id, score.comments]}.to_h

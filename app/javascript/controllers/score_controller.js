@@ -40,6 +40,18 @@ export default class extends Controller {
         } else {
           this.nextSubject();
         }
+      } else if (this.element.querySelectorAll("[data-solo]").length > 1) {
+        // Several solos: go through the comments and scores of each in turn
+        let fields = [...this.element.querySelectorAll("[data-solo] textarea, [data-solo] input")];
+        if (fields.length > 0) {
+          let index = fields.indexOf(document.activeElement);
+          if (event.shiftKey) {
+            index = index <= 0 ? fields.length - 1 : index - 1;
+          } else {
+            index = (index + 1) % fields.length;
+          }
+          fields[index].focus();
+        }
       } else if (this.hasCommentsTarget && this.commentsTargets.includes(document.activeElement)) {
         if (this.commentsTargets.length > 1) {
           let index = this.commentsTargets.indexOf(document.activeElement) + 1;
@@ -572,8 +584,16 @@ export default class extends Controller {
       target.addEventListener("change", _event => {
         target.disabled = true;
 
+        // With several solos on the page, each score goes with the comments beside it
+        let solo = target.closest("[data-solo]");
+
         let data;
-        if (this.commentsTargets.length == 1) {
+        if (solo) {
+          data = {
+            heat: parseInt(solo.dataset.solo),
+            score: target.value
+          };
+        } else if (this.commentsTargets.length == 1) {
           data = {
             heat: parseInt(this.commentsTarget.dataset.heat),
             score: target.value

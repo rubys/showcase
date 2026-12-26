@@ -598,6 +598,39 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "solos with the same number each show their own dancers, comments, and score" do
+    back = Person.maximum(:back).to_i
+    solos = [['Zoe', 2, '91'], ['Amy', 1, '82']].map do |name, offset, value|
+      lead = Person.create!(name: "Smith, #{name}", studio: @student.studio, type: 'Student', level: @level, back: back + offset)
+      entry = Entry.create!(lead: lead, follow: @instructor, age: @age, level: @level)
+      heat = Heat.create!(number: 20, entry: entry, dance: @dance, category: 'Solo')
+      Solo.create!(heat: heat, order: 1100 + offset, song: "#{name}'s song")
+      Score.create!(heat: heat, judge: @judge, value: value, comments: "For #{name}")
+      [name, heat, value]
+    end
+
+    get judge_heat_path(@judge, 20)
+    assert_response :success
+    assert_select '[data-solo]', 2
+    solos.each do |name, heat, value|
+      assert_select "[data-solo='#{heat.id}']" do
+        assert_select 'span', /#{name} Smith/
+        assert_select "textarea[data-heat='#{heat.id}']", "For #{name}"
+        assert_select "input[data-score-target=score][value='#{value}']", 1
+      end
+    end
+
+    @event.update!(solo_scoring: '4')
+    solos.each {|_, heat, value| Score.find_by(heat: heat).update!(value: {technique: value}.to_json)}
+    get judge_heat_path(@judge, 20)
+    solos.each {|_, heat, value| assert_select "[data-solo='#{heat.id}'] input[name=technique][value='#{value}']", 1}
+
+    get judge_heat_path(@judge, 20, style: 'emcee')
+    assert_response :success
+    solos.each {|name, heat, _| assert_select "[data-solo='#{heat.id}']", /#{name}'s song/}
+    assert_select 'button[data-score-target=startButton]', 1
+  end
+
   # ===== SCORE AGGREGATION AND REPORTING TESTS =====
   
   test "by_level aggregates scores by dance level" do
