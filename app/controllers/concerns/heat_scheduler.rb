@@ -633,7 +633,7 @@ module HeatScheduler
       # Put a locked category back the way it was before it's split into parts,
       # as all of its parts are locked
       if cat&.locked
-        groups = locked_groups(groups)
+        groups = locked_groups(groups, cat)
         cat.update! locked: false if groups.empty?
       end
 
@@ -698,12 +698,12 @@ module HeatScheduler
   # The groups a locked category had, from the numbers its heats already carry.
   # Under block ordering a group holds Blocks, not Heats, and a Block has no
   # number of its own, so they're unpacked.
-  def locked_groups(groups)
+  def locked_groups(groups, category)
     heats = groups.flat_map {|group| group.each.to_a}.
       flat_map {|member| member.is_a?(Block) ? member.heats : member}.
       select {|heat| heat.number.to_f > 0}
 
-    heats.group_by {|heat| heat.number}.sort.map {|_number, list| Group.new(list)}
+    heats.group_by {|heat| heat.number}.sort.map {|_number, list| Group.new(list, category)}
   end
 
   # Pack consecutive multi-dance split groups to reduce heat count.
@@ -733,8 +733,9 @@ module HeatScheduler
       group = groups[i]
       heat = group.first
 
-      # Check if this is a Multi heat for a dance with splits or pre-split multi_category
-      if heat&.category == 'Multi' && (
+      # Check if this is a Multi heat for a dance with splits or pre-split multi_category.
+      # A locked category stays the way it is.
+      if heat&.category == 'Multi' && !group.agenda_category&.locked && (
            dances_with_splits.include?(heat.dance.name) ||
            heat.dance.multi_category_id.present?
          )
@@ -1079,9 +1080,9 @@ module HeatScheduler
 
     attr_reader :agenda_category
 
-    def initialize(list = [])
+    def initialize(list = [], agenda_category = nil)
       @group = list
-      @agenda_category = nil
+      @agenda_category = agenda_category
     end
 
     def match?(dance, dcat, availability, level, age, heat)

@@ -72,4 +72,18 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     assert_equal 2, @category.extensions.count
     assert @category.reload.locked
   end
+
+  test "keeps the multi-dances of a locked category in their own heats" do
+    @dance.update!(heat_length: 3)
+    other = Dance.create!(name: 'Rules Smooth', order: 901, heat_length: 3, multi_category: @category)
+    heats = [heat(couple('First'), 1, category: 'Multi'), heat(couple('Second'), 2, dance: other, category: 'Multi')]
+    @category.update!(locked: true)
+
+    @scheduler.schedule_heats
+    assert_equal heats.map { |heat| [heat.id] }, layout(heats)
+
+    @category.update!(locked: false)
+    @scheduler.schedule_heats
+    assert_equal 1, layout(heats).length
+  end
 end
