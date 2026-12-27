@@ -53,13 +53,10 @@ class Category < ApplicationRecord
       dance = Dance.find_by(name: copy.name, order: 0...)
 
       if dance
-        copy.heats.update_all(dance_id: dance.id)
-        Solo.where(combo_dance_id: copy.id).update_all(combo_dance_id: dance.id)
-      elsif copy.heats.any?
-        next
+        copy.hand_over_to(dance)
+      elsif copy.heats.none?
+        copy.destroy!
       end
-
-      copy.reload.destroy!
     end
   end
 

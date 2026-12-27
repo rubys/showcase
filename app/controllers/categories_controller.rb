@@ -287,14 +287,12 @@ class CategoriesController < ApplicationController
     def remove_split_dance(dance)
       return if dance.heats.any?
 
-      combos = Solo.where(combo_dance_id: dance.id)
-      if combos.any?
-        canonical = Dance.find_by(name: dance.name, order: 0...)
-        return unless canonical
-        combos.update_all(combo_dance_id: canonical.id)
+      canonical = Dance.find_by(name: dance.name, order: 0...)
+      if canonical
+        dance.hand_over_to(canonical)
+      elsif Solo.where(combo_dance_id: dance.id).none?
+        dance.destroy!
       end
-
-      dance.destroy!
     end
 
     KINDS = {
@@ -350,7 +348,10 @@ class CategoriesController < ApplicationController
               dance.save!
             end
 
-            heats&.each {|heat| heat.update!(dance: members.first)}
+            heats&.each do |heat|
+              heat.dance = members.first
+              heat.save!(validate: false)
+            end
           end
         end
       end
@@ -381,13 +382,7 @@ class CategoriesController < ApplicationController
 
       dupes.each do |dupe|
         real = Dance.find_by(name: dupe.name, order: 0...)
-        next unless real
-        dupe.heats.each do |heat|
-          heat.dance = real
-          heat.save!
-        end
-        Solo.where(combo_dance_id: dupe.id).update_all(combo_dance_id: real.id)
-        dupe.delete
+        dupe.hand_over_to(real) if real
       end
     end
 

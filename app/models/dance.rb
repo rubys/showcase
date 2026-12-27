@@ -41,6 +41,20 @@ class Dance < ApplicationRecord
     pro_open_category || pro_closed_category || pro_multi_category
   end
 
+  # When a hidden copy of a dance goes, what it has goes to the dance.  (Entries made under older rules
+  # aren't valid now, which isn't a reason to refuse.)
+  def hand_over_to(dance)
+    heats.each do |heat|
+      heat.dance = dance
+      heat.save!(validate: false)
+    end
+
+    Solo.where(combo_dance_id: id).update_all(combo_dance_id: dance.id)
+    songs.update_all(dance_id: dance.id)
+    multi_dances.where.not(parent_id: Multi.where(dance_id: dance.id).select(:parent_id)).update_all(dance_id: dance.id)
+    reload.destroy!
+  end
+
   # Get the effective limit for this dance (considering semi_finals and Event defaults)
   def effective_limit
     return 1 if semi_finals?
