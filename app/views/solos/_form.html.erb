@@ -33,7 +33,7 @@
 
   <div class="my-5">
     <%= form.label :combo_dance_id %>
-    <%= form.select :combo_dance_id, @dances, {include_blank: true},
+    <%= form.select :combo_dance_id, @combo_dances || @dances, {include_blank: true},
       class: "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" %>
   </div>
 

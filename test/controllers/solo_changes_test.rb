@@ -134,4 +134,45 @@ class SoloChangesTest < ActionDispatch::IntegrationTest
     assert_equal routines, save_form(@solo, { 'solo[category_override_id]' => routines.id }).category_override
     assert_equal routines, save_form.category_override
   end
+
+  test "saving a form unchanged keeps dances that aren't offered" do
+    Event.current.update!(agenda_based_entries: true)
+    dance = Dance.create!(name: 'Unlisted', order: 90)
+    combo = Dance.create!(name: 'Unlisted Too', order: 91)
+    @heat.update!(dance: dance)
+    @solo.update!(combo_dance: combo)
+
+    save_form
+    assert_equal [dance, combo], [@heat.reload.dance, @solo.combo_dance]
+  end
+
+  test "saving a form unchanged keeps a part of a dance that's split" do
+    Event.current.update!(agenda_based_entries: true)
+    part = Dance.create!(name: dances(:waltz).name, order: -90)
+    @heat.update!(dance: part)
+
+    save_form
+    assert_equal part, @heat.reload.dance
+  end
+
+  test "a category can be chosen from a form opened from a heat" do
+    Event.current.update!(agenda_based_entries: true)
+    part = Dance.create!(name: dances(:waltz).name, order: -90, solo_category: categories(:two))
+
+    save_form(@solo, { 'solo[dance_id]' => part.id }, heat: 5)
+    assert_equal part, @heat.reload.dance
+    assert_select "select[name='heat[dance_id]']", 0
+    save_form(@solo, {}, heat: 5)
+    assert_equal part, @heat.reload.dance
+  end
+
+  test "saving a form unchanged keeps a dance whose parts are in the agenda" do
+    Event.current.update!(agenda_based_entries: true)
+    dance = Dance.create!(name: 'Split', order: 90)
+    [categories(:one), categories(:two)].each_with_index { |category, i| Dance.create!(name: 'Split', order: -90 - i, solo_category: category) }
+    @heat.update!(dance: dance)
+
+    save_form
+    assert_equal dance, @heat.reload.dance
+  end
 end

@@ -156,7 +156,7 @@ class DancesController < ApplicationController
     if (@solo&.category_override_id || Category.where(routines: true).any?) && !Event.current.agenda_based_entries?
       @overrides = routine_categories(@dance, @solo)
     else
-      @categories = dance_categories(@dance, params[:solo])
+      @categories = params[:solo] ? solo_dance_categories(@dance, @solo) : dance_categories(@dance)
     end
 
     respond_to do |format|

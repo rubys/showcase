@@ -118,6 +118,18 @@ module EntryForm
     end
   end
 
+  # Offer the dance a solo has now, even if it no longer would be offered. A part
+  # of a dance that's split takes the place of the whole.
+  def keep_dance(dances, dance)
+    return dances if dance.nil? || dances.any? { |_name, id| id == dance.id }
+
+    if dances.any? { |name, _id| name == dance.name }
+      dances.map { |name, id| [name, name == dance.name ? dance.id : id] }
+    else
+      dances + [[dance.name, dance.id]]
+    end
+  end
+
   def find_or_create_entry(params)
     @person = Person.find(params[:primary] || 0)
     partner = Person.find(params[:partner] || 0)
@@ -177,6 +189,15 @@ module EntryForm
     category = Category.find(id.to_i) unless id.blank?
     return if category && solo.category_override.nil? && category == Solo.usual_category(solo.heat.dance, solo.heat.entry.pro)
     solo.category_override = category
+  end
+
+  # A dance that's in no category itself, but whose parts are, is a choice too
+  def solo_dance_categories(dance, solo)
+    choices = dance_categories(dance, true)
+    return choices if choices.length < 2 || choices.any? { |_name, id| id == dance.id }
+
+    usual = Solo.usual_category(dance, solo&.heat&.entry&.pro)
+    [[usual&.name || 'None', dance.id]] + choices
   end
 
   def dance_categories(dance, solo=false)

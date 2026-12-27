@@ -1,8 +1,8 @@
   <div id="category-override">
   <% if @categories && @categories.length > 1 %>
   <div class="my-5">
-    <label for="<%= @heat ? 'heat' : 'solo' %>_dance_id">Category</label>
-    <%= select_tag "#{@heat ? 'heat' : 'solo'}[dance_id]", options_for_select(@categories, selected: @category),
+    <label for="<%= @heat.is_a?(Heat) ? 'heat' : 'solo' %>_dance_id">Category</label>
+    <%= select_tag "#{@heat.is_a?(Heat) ? 'heat' : 'solo'}[dance_id]", options_for_select(@categories, selected: @category),
       class: "block shadow rounded-md border border-gray-200 outline-none px-3 py-2 mt-2 w-full" %>
   </div>
   <% elsif !@overrides.blank? %>

@@ -154,7 +154,7 @@ class SolosController < ApplicationController
       # Use solo_category_id for agenda-based entries
       dances = Dance.where.not(solo_category_id: nil).by_name
 
-      @categories = dance_categories(@solo.heat.dance, true)
+      @categories = solo_dance_categories(@solo.heat.dance, @solo)
 
       @category = @dance
 
@@ -173,6 +173,10 @@ class SolosController < ApplicationController
     else
       @dances = Dance.by_name.all.pluck(:name, :id)
     end
+
+    @combo_dances = keep_dance(@dances, @solo.combo_dance)
+    @dances = keep_dance(@dances, @solo.heat.dance)
+    @dance = @solo.heat.dance_id
 
     if (@solo.category_override_id || Category.where(routines: true).any?) && !event.agenda_based_entries?
       @overrides = routine_categories(@solo.heat.dance, @solo)

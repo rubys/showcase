@@ -54,7 +54,7 @@ class FormationsController < ApplicationController
     if Event.current.agenda_based_entries?
       dances = Dance.where(order: 0...).by_name
 
-      @categories = dance_categories(@solo.heat.dance, true)
+      @categories = solo_dance_categories(@solo.heat.dance, @solo)
 
       @category = @solo.heat.dance.id
 
