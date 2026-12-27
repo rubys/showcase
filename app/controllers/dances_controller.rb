@@ -2,6 +2,7 @@ class DancesController < ApplicationController
   include EntryForm
   include DanceLimitCalculator
   before_action :set_dance, only: %i[ show edit update destroy agenda heats ]
+  before_action :edit_whole_dance, only: :edit
 
   # GET /dances or /dances.json
   def index
@@ -308,6 +309,17 @@ class DancesController < ApplicationController
         changed = @dance.saved_changes.slice(*%w[name cost_override limit]).transform_values(&:last)
         copies.each { |copy| copy.update!(changed) } if changed.any?
         true
+      end
+    end
+
+    # Lists of solos link to the dance that a heat is on, which may be a hidden copy, or a multi-dance
+    def edit_whole_dance
+      whole = @dance.order < 0 ? Dance.find_by(name: @dance.name, order: 0..) || @dance : @dance
+
+      if whole.heat_length
+        redirect_to edit_multi_path(whole)
+      elsif whole != @dance
+        redirect_to edit_dance_path(whole)
       end
     end
 
