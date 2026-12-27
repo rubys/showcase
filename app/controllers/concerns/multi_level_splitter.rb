@@ -26,9 +26,12 @@ module MultiLevelSplitter
       end
     end
 
-    # Format level name from level IDs
+    # Format level name from level IDs, which may be of levels that have been removed since
     def format_level_name_from_ids(start_level_id, stop_level_id)
-      format_multi_level_name(Level.find(start_level_id), Level.find(stop_level_id))
+      levels = Level.where(id: start_level_id..stop_level_id).order(:id).to_a
+      return "Level #{start_level_id}" if levels.empty?
+
+      format_multi_level_name(levels.first, levels.last)
     end
 
     # Format full name with optional couple_type prefix
@@ -37,10 +40,8 @@ module MultiLevelSplitter
 
       # Add age range if present
       if start_age_id.present? && stop_age_id.present?
-        start_age = Age.find(start_age_id)
-        stop_age = Age.find(stop_age_id)
-        age_part = format_age_range_name(start_age, stop_age)
-        level_part = "#{level_part} #{age_part}"
+        ages = Age.where(id: start_age_id..stop_age_id).order(:id).to_a
+        level_part = "#{level_part} #{format_age_range_name(ages.first, ages.last)}" if ages.any?
       end
 
       # Add couple type prefix for non-Pro-Am splits
@@ -60,23 +61,9 @@ module MultiLevelSplitter
       end
     end
 
-    # Format split name including age
-    def format_split_name(multi_level, start_obj, stop_obj, type)
-      level_part = format_level_name_from_ids(multi_level.start_level, multi_level.stop_level)
-
-      if type == :age
-        age_part = start_obj.id == stop_obj.id ? start_obj.description : "#{start_obj.description} - #{stop_obj.description}"
-        base_name = "#{level_part} #{age_part}"
-      else
-        base_name = level_part
-      end
-
-      # Add couple type prefix for non-Pro-Am splits
-      if multi_level.couple_type.present? && multi_level.couple_type != 'Pro-Am'
-        "#{multi_level.couple_type} - #{base_name}"
-      else
-        base_name
-      end
+    # Name a multi_level for everything that it's split by
+    def rename_multi_level(ml)
+      ml.update!(name: format_full_name(ml.couple_type, ml.start_level, ml.stop_level, ml.start_age, ml.stop_age))
     end
 
     # Get base name without couple type prefix
@@ -336,7 +323,7 @@ module MultiLevelSplitter
     def handle_shrink(multi_level, new_stop, old_stop, all_multi_levels, current_index, all_levels)
       # Update this multi_level
       multi_level.update!(stop_level: new_stop)
-      multi_level.update!(name: format_full_name(multi_level.couple_type, multi_level.start_level, new_stop))
+      rename_multi_level(multi_level)
 
       # Check if there's a next multi_level
       if current_index < all_multi_levels.length - 1
@@ -344,7 +331,7 @@ module MultiLevelSplitter
 
         # Adjust next multi_level's start
         next_multi.update!(start_level: new_stop + 1)
-        next_multi.update!(name: format_full_name(next_multi.couple_type, new_stop + 1, next_multi.stop_level))
+        rename_multi_level(next_multi)
 
         # Move heats from current dance to next dance if they're outside the new range
         Heat.where(dance: multi_level.dance).includes(entry: :level).each do |heat|
@@ -378,7 +365,7 @@ module MultiLevelSplitter
     def handle_expand(multi_level, new_stop, old_stop, all_multi_levels, current_index, all_levels)
       # Update this multi_level
       multi_level.update!(stop_level: new_stop)
-      multi_level.update!(name: format_full_name(multi_level.couple_type, multi_level.start_level, new_stop))
+      rename_multi_level(multi_level)
 
       # Process all subsequent multi_levels that fall within the new range
       (current_index + 1...all_multi_levels.length).each do |idx|
@@ -400,7 +387,7 @@ module MultiLevelSplitter
         elsif next_multi.start_level <= new_stop
           # This multi_level is partially subsumed - adjust its start
           next_multi.update!(start_level: new_stop + 1)
-          next_multi.update!(name: format_full_name(next_multi.couple_type, next_multi.start_level, next_multi.stop_level))
+          rename_multi_level(next_multi)
 
           # Stop processing - we've adjusted the adjacent split
           break
@@ -442,13 +429,9 @@ module MultiLevelSplitter
       new_dance = create_split_dance_with_children(original_dance)
 
       # Create first multi_level (for ages up to split_age)
-      first_age = all_ages.find { |a| a.id == min_age }
-      split_age_obj = all_ages.find { |a| a.id == split_age }
-      level_name = format_level_name_from_ids(min_level, max_level)
-      age_name = format_age_range_name(first_age, split_age_obj)
 
       MultiLevel.create!(
-        name: "#{level_name} #{age_name}",
+        name: format_full_name(nil, min_level, max_level, min_age, split_age),
         dance: original_dance,
         start_level: min_level,
         stop_level: max_level,
@@ -457,12 +440,8 @@ module MultiLevelSplitter
       )
 
       # Create second multi_level (for ages after split_age)
-      next_age = all_ages.find { |a| a.id == split_age + 1 }
-      last_age = all_ages.find { |a| a.id == max_age }
-      age_name2 = format_age_range_name(next_age, last_age)
-
       MultiLevel.create!(
-        name: "#{level_name} #{age_name2}",
+        name: format_full_name(nil, min_level, max_level, split_age + 1, max_age),
         dance: new_dance,
         start_level: min_level,
         stop_level: max_level,
@@ -539,9 +518,7 @@ module MultiLevelSplitter
 
       # Update this multi_level (must set both start_age and stop_age together for validation)
       multi_level.update!(start_age: min_age, stop_age: new_stop_age)
-      first_age = all_ages.find { |a| a.id == min_age }
-      new_stop_age_obj = all_ages.find { |a| a.id == new_stop_age }
-      multi_level.update!(name: format_split_name(multi_level, first_age, new_stop_age_obj, :age))
+      rename_multi_level(multi_level)
 
       # Check if there's a next sibling in this level group
       if current_index && current_index < level_siblings.length - 1
@@ -549,9 +526,7 @@ module MultiLevelSplitter
 
         # Adjust next sibling's start_age
         next_sibling.update!(start_age: new_stop_age + 1)
-        next_start_age = all_ages.find { |a| a.id == new_stop_age + 1 }
-        next_stop_age_obj = all_ages.find { |a| a.id == next_sibling.stop_age }
-        next_sibling.update!(name: format_split_name(next_sibling, next_start_age, next_stop_age_obj, :age))
+        rename_multi_level(next_sibling)
 
         # Move heats from current dance to next dance
         Heat.where(dance: dance).includes(entry: [:level, :age]).each do |heat|
@@ -565,10 +540,8 @@ module MultiLevelSplitter
         # This is the last sibling, need to create a new one
         new_dance = create_split_dance_with_children(original_dance)
 
-        next_age = all_ages.find { |a| a.id == new_stop_age + 1 }
-        last_age = all_ages.find { |a| a.id == old_stop_age }
         MultiLevel.create!(
-          name: format_split_name(multi_level, next_age, last_age, :age),
+          name: format_full_name(multi_level.couple_type, multi_level.start_level, multi_level.stop_level, new_stop_age + 1, old_stop_age),
           dance: new_dance,
           start_level: multi_level.start_level,
           stop_level: multi_level.stop_level,
@@ -594,9 +567,7 @@ module MultiLevelSplitter
 
       # Update this multi_level's age range (must set both start_age and stop_age together for validation)
       multi_level.update!(start_age: min_age, stop_age: new_stop_age)
-      first_age = all_ages.find { |a| a.id == min_age }
-      new_stop_age_obj = all_ages.find { |a| a.id == new_stop_age }
-      multi_level.update!(name: format_split_name(multi_level, first_age, new_stop_age_obj, :age))
+      rename_multi_level(multi_level)
 
       # Process subsequent siblings that fall within the new range
       (current_index + 1...level_siblings.length).each do |idx|
@@ -619,9 +590,7 @@ module MultiLevelSplitter
         elsif next_sibling.start_age <= new_stop_age
           # Partially consumed - adjust start_age
           next_sibling.update!(start_age: new_stop_age + 1)
-          next_start_age = all_ages.find { |a| a.id == next_sibling.start_age }
-          next_stop_age_obj = all_ages.find { |a| a.id == next_sibling.stop_age }
-          next_sibling.update!(name: format_split_name(next_sibling, next_start_age, next_stop_age_obj, :age))
+          rename_multi_level(next_sibling)
           break
         else
           # Beyond the new range - stop processing
@@ -638,7 +607,7 @@ module MultiLevelSplitter
         # Remove age range to indicate no age split
         remaining = remaining_siblings.first
         remaining.update!(start_age: nil, stop_age: nil)
-        remaining.update!(name: format_level_name_from_ids(remaining.start_level, remaining.stop_level))
+        rename_multi_level(remaining)
 
         # Check if we're back to a single multi_level overall
         cleanup_if_single_remaining(all_dances)
@@ -747,13 +716,11 @@ module MultiLevelSplitter
       return unless first_type
 
       first_range = level_range_by_type[first_type]
-      first_level_name = format_level_name_from_ids(first_range[:min], first_range[:max])
-      first_name = first_type == 'Pro-Am' ? first_level_name : "#{first_type} - #{first_level_name}"
       multi_level.update!(
         couple_type: first_type,
         start_level: first_range[:min],
         stop_level: first_range[:max],
-        name: first_name
+        name: format_full_name(first_type, first_range[:min], first_range[:max], multi_level.start_age, multi_level.stop_age)
       )
 
       # Create new multi_levels and dances for other couple types
@@ -762,13 +729,10 @@ module MultiLevelSplitter
         next unless heats_by_type[ct]&.any?
 
         ct_range = level_range_by_type[ct]
-        ct_level_name = format_level_name_from_ids(ct_range[:min], ct_range[:max])
-        ct_name = ct == 'Pro-Am' ? ct_level_name : "#{ct} - #{ct_level_name}"
-
         new_dance = create_split_dance_with_children(original_dance)
 
         MultiLevel.create!(
-          name: ct_name,
+          name: format_full_name(ct, ct_range[:min], ct_range[:max], multi_level.start_age, multi_level.stop_age),
           dance: new_dance,
           start_level: ct_range[:min],
           stop_level: ct_range[:max],
