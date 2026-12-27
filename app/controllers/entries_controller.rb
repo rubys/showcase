@@ -396,7 +396,7 @@ class EntriesController < ApplicationController
     people_count = Person.where.not(age_id: 1).update(age_id: 1).count
 
     entry_count = Entry.where.not(age_id: 1).update(age_id: 1).count
-    groups = Entry.all.group_by {|entry| [entry.level_id, entry.lead_id, entry.follow_id]}
+    groups = Entry.all.group_by {|entry| [entry.level_id, entry.lead_id, entry.follow_id, entry.instructor_id]}
     groups.each do |group, entries|
       next if entries.length < 2
       entries[1..].each do |entry|
