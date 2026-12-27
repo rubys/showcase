@@ -124,15 +124,22 @@ class ApplicationController < ActionController::Base
       return if ENV['RAILS_APP_OWNER'] == 'Demo'
       return if User.authorized?(@authuser)
 
-      unless User.owned?(@authuser, @studio)
+      unless owns_studio?
         # Refresh cache and try one more time before failing
         User.reload_auth
         return if User.authorized?(@authuser)
-        unless User.owned?(@authuser, @studio)
+        unless owns_studio?
           forbidden unless performed?
           return
         end
       end
+    end
+
+    # Whether they own @studio (without one, any studio), or one of
+    # @permitted_studios where an action sets those.
+    def owns_studio?
+      studios = @permitted_studios || [@studio]
+      studios.any? { |studio| User.owned?(@authuser, studio) }
     end
 
     def authenticate_event_owner

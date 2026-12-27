@@ -4,6 +4,9 @@ class SolosController < ApplicationController
   include Printable
   include ActiveStorage::SetCurrent
 
+  # Before the checks below, which use it.
+  before_action :set_solo_studios, only: %i[ edit update destroy ]
+
   permit_site_owners(*%i[ show edit update ], trust_level: 25)
   permit_site_owners(*%i[ new create destroy ], trust_level: 50)
   before_action :set_studio_from_solo, only: %i[ edit update ]
@@ -593,8 +596,15 @@ class SolosController < ApplicationController
       @solo = Solo.find(params[:id])
     end
 
-    # Set @studio from the solo's lead or follow for ownership checking
-    # This allows authenticate_site_owner to restrict access to owned studios only
+    # The studios of everyone in the solo. authenticate_site_owner requires that
+    # one of them is owned.
+    def set_solo_studios
+      entry = @solo.heat.entry
+      people = [entry.lead, entry.follow, *@solo.formations.map(&:person)]
+      @permitted_studios = people.filter_map(&:studio).uniq
+    end
+
+    # Set @studio from the solo's lead or follow
     def set_studio_from_solo
       entry = @solo.heat.entry
       @studio = entry.lead.studio || entry.follow.studio
