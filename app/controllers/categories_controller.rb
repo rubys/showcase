@@ -378,7 +378,7 @@ class CategoriesController < ApplicationController
         else
           # Move all heats that are in the category back to main program dances
           dupes = Dance.all.select do |dance|
-            dance.order < 0 && (dance.freestyle_category == @category || dance.solo_category == @category)
+            dance.order < 0 && !dance.heat_length && (dance.freestyle_category == @category || dance.solo_category == @category)
           end
 
           dupes.each do |dupe|
