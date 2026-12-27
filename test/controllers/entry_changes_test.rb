@@ -76,11 +76,29 @@ class EntryChangesTest < ActionDispatch::IntegrationTest
     assert_not Heat.exists?(heat.id)
   end
 
+  test "saving a form unchanged keeps the instructor of a student couple" do
+    lead = Person.create!(name: 'Leader, Student', type: 'Student', studio: @student.studio, role: 'Leader', level: @level, age: ages(:one))
+    elsewhere = Person.create!(name: 'Teacher, Other', type: 'Professional', studio: Studio.create!(name: 'Not Paired', tables: 0), role: 'Both')
+    entry = Entry.create!(lead: lead, follow: @student, instructor: elsewhere, age: ages(:one), level: @level)
+
+    save_form entry
+    assert_equal elsewhere.id, Entry.find(entry.id).instructor_id
+  end
+
   test "saving a form unchanged keeps the age when ages are not tracked" do
     Event.current.update!(track_ages: false)
     @entry.update!(age: ages(:two))
 
     save_form
     assert_equal ages(:two).id, Entry.find(@entry.id).age_id
+  end
+
+  test "saving a form unchanged keeps the level of a professional couple" do
+    Event.current.update!(pro_heats: true)
+    follow = Person.create!(name: 'Follower, Pro', type: 'Professional', studio: @instructor.studio, role: 'Follower')
+    entry = Entry.create!(lead: @instructor, follow: follow, age: ages(:one), level: Level.order(:id).first)
+
+    save_form entry
+    assert_equal Level.order(:id).first.id, Entry.find(entry.id).level_id
   end
 end

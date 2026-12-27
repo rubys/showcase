@@ -179,6 +179,16 @@ class EntriesController < ApplicationController
       end
     end
 
+    # Offer what the entry has now, even if it no longer would be offered: the
+    # browser would submit the first of a menu that doesn't have it
+    instructor = @entry.instructor
+    if instructor && !@instructors.values.include?(instructor.id)
+      @instructors[instructor.display_name] = instructor.id
+    end
+    unless @levels.any? { |_name, id| id == @level }
+      @levels << [@entry.level.name, @level]
+    end
+
     if @entry.lead.type != 'Professional' or @entry.follow.type != 'Professional'
       @studios = [@person.studio, partner.studio, @entry.instructor&.studio].compact.uniq
       # Include entry's current studio if it doesn't match participant studios (allows fixing mismatches)
