@@ -4,8 +4,7 @@ class EntriesController < ApplicationController
   include DanceLimitCalculator
   include MultiLevelSplitter
 
-  permit_site_owners :new, :edit, :create, :update, :destroy, :split_multi,
-    trust_level: 50
+  permit_site_owners :new, :edit, :create, :update, :destroy, trust_level: 50
 
   # GET /entries or /entries.json
   def index
