@@ -105,4 +105,55 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     assert_equal [1, 2, 3, 4], numbers(*heats)
     assert_equal before, parts.call
   end
+
+  test "shows a couple moved in what isn't in any category" do
+    dance = Dance.create!(name: 'Loose Waltz', order: 950)
+    first, _second = heat('First', 1, dance: dance), heat('Second', 2, dance: dance)
+    drop first.id, '-2', 'cat-uncategorized'
+    assert_response :success
+    assert_select 'turbo-stream[target=cat-uncategorized]'
+    assert_equal 2, Heat.find(first.id).number
+  end
+
+  test "shows the section that a heat was moved in when a category has several" do
+    other = Dance.create!(name: 'Other Waltz', order: 951, closed_category: Category.create!(name: 'Between', order: 950))
+    [heat('First', 1), heat('Second', 2), heat('Middle', 3, dance: other)]
+    fourth, fifth = heat('Fourth', 4), heat('Fifth', 5)
+    drop '-5', '-4', 'cat-moves-more-continued-'
+    assert_equal [5, 4], numbers(fourth, fifth)
+    assert_select 'turbo-stream[target=cat-moves-more-continued-]'
+  end
+
+  test "offers to move heats in every section of a locked agenda" do
+    other = Dance.create!(name: 'Other Waltz', order: 951)
+    [heat('First', 1), heat('Second', 2), heat('Loose', 3, dance: other), heat('Third', 4), heat('Late', 0)]
+    dance = Dance.create!(name: 'Between Waltz', order: 952, closed_category: Category.create!(name: 'Between', order: 950))
+    heat('Between', 3.5, dance: dance)
+    sections = %w[moves-more moves-more-continued- between uncategorized]
+
+    draggable = -> { sections.select { |cat| get heats_url(cat: cat); css_select("#cat-#{cat} tr[draggable=true]").any? } }
+    assert_empty draggable.call
+    @event.update!(locked: true)
+    assert_equal sections, draggable.call
+    get heats_url(cat: 'unscheduled')
+    assert_select '#cat-unscheduled'
+    assert_select '[draggable=true]', count: 0
+  end
+
+  test "shows a move of a heat that's all scratched" do
+    heats = [heat('Gone', -1), heat('Second', 2)]
+    drop '-1', '-2'
+    assert_response :success
+    assert_equal [-2, 1], numbers(*heats)
+    assert_select 'turbo-stream[target=cat-moves-more]'
+  end
+
+  test "shows a move when levels are kept apart" do
+    @event.update!(heat_range_level: 0)
+    [heat('First', 1), heat('Second', 2)]
+    section = "cat-#{levels(:one).name} Moves & More".downcase.gsub(/[^\w]+/, '-')
+    drop '-2', '-1', section
+    assert_response :success
+    assert_select "turbo-stream[target=#{section}]"
+  end
 end

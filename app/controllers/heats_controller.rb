@@ -220,9 +220,9 @@ class HeatsController < ApplicationController
       before = params['before'].to_f
       after = params['after'].to_f
       heats = Heat.where(number: before)
-      source = heats.first
+      source = heats.first || Heat.find_by(number: -before)
 
-      if before > 0 && after > 0
+      if source && before > 0 && after > 0
         # get a list of all affected heats, including scratches
         heats = Heat.where(number: [
           Range.new(*[before, after].sort),
@@ -304,30 +304,8 @@ class HeatsController < ApplicationController
 
     restart_parts
 
-    if source
-      respond_to do |format|
-        format.turbo_stream {
-          cat = source.dance_category
-          @include_times = true  # Override for admin view
-          generate_agenda
-          catname = cat&.name || 'Uncategorized'
-          heats = @agenda[catname]
-          @locked = Event.current.locked?
-          @renumber = !@locked && renumber_needed
-          @undoable = !@locked && undoable
-
-          render turbo_stream: [
-            turbo_stream.replace("cat-#{ catname.downcase.gsub(/[^\w]+/, '-') }",
-              render_to_string(partial: 'category', layout: false, locals: {cat: catname, heats: heats})
-            ),
-            turbo_stream.replace("renumber",
-              render_to_string(partial: 'renumber')
-            ),
-          ]
-        }
-
-        format.html { redirect_to heats_url }
-      end
+    if params['before']
+      show_moved source
     else
       redirect_to heats_url, notice: "#{count} heats renumbered."
     end
@@ -336,40 +314,19 @@ class HeatsController < ApplicationController
   def merge
     before = params['before'].to_f
     after = params['after'].to_f
-    cat = nil
+    moved = nil
 
     Heat.transaction do
       Heat.where(number: before).each do |heat|
         heat.number = after
         heat.save! validate: false
-        cat = heat.dance_category
+        moved = heat
       end
     end
 
     restart_parts
 
-    respond_to do |format|
-      format.turbo_stream {
-        @include_times = true  # Override for admin view
-        generate_agenda
-        catname = cat&.name || 'Uncategorized'
-        heats = @agenda[catname]
-        @locked = Event.current.locked?
-        @renumber = !@locked && renumber_needed
-        @undoable = !@locked && undoable
-
-        render turbo_stream: [
-          turbo_stream.replace("cat-#{ catname.downcase.gsub(/[^\w]+/, '-') }",
-            render_to_string(partial: 'category', layout: false, locals: {cat: catname, heats: heats})
-          ),
-          turbo_stream.replace("renumber",
-            render_to_string(partial: 'renumber')
-          ),
-        ]
-      }
-
-      format.html { redirect_to heats_url }
-    end
+    show_moved moved
   end
 
   def drop
@@ -399,29 +356,7 @@ class HeatsController < ApplicationController
     source.save! validate: false
     restart_parts
 
-    respond_to do |format|
-      format.turbo_stream {
-        cat = source.dance_category
-        @include_times = true  # Override for admin view
-        generate_agenda
-        heats = @agenda[cat.name]
-        @locked = Event.current.locked?
-
-        @renumber = !@locked && renumber_needed
-        @undoable = !@locked && undoable
-
-        render turbo_stream: [
-          turbo_stream.replace("cat-#{ cat.name.downcase.gsub(/[^\w]+/, '-') }",
-            render_to_string(partial: 'category', layout: false, locals: {cat: cat.name, heats: heats})
-          ),
-          turbo_stream.replace("renumber",
-            render_to_string(partial: 'renumber')
-          )
-        ]
-      }
-
-      format.html { redirect_to heats_url }
-    end
+    show_moved source
   end
 
   # GET /heats/new
@@ -729,6 +664,40 @@ class HeatsController < ApplicationController
     # Only allow a list of trusted parameters through.
     def heat_params
       params.require(:heat).permit(:number, :category, :dance_id, :ballroom)
+    end
+
+    # Send the section of the agenda that a heat was moved in, which is the one
+    # that says so: the page has only that one.
+    def show_moved(heat)
+      respond_to do |format|
+        format.turbo_stream {
+          @include_times = true  # Override for admin view
+          generate_agenda
+
+          # Without it, or when it joined another, it's where the heat is now
+          number = heat && Heat.find(heat.id).number.abs
+          name = @agenda.keys.find {|key| "cat-#{helpers.section_slug(key)}" == params[:id]}
+          name ||= @agenda.keys.find {|key| @agenda[key].any? {|heats| heats.first == number}}
+          target = params[:id].presence || (name && "cat-#{helpers.section_slug(name)}")
+
+          @locked = Event.current.locked?
+          @renumber = !@locked && renumber_needed
+          @undoable = !@locked && undoable
+          @has_scratched = !@locked && Heat.where(number: ...0).any?
+
+          render turbo_stream: [
+            if name
+              turbo_stream.replace(target,
+                render_to_string(partial: 'category', layout: false, locals: {cat: name, heats: @agenda[name]}))
+            elsif target
+              turbo_stream.remove(target)
+            end,
+            turbo_stream.replace("renumber", render_to_string(partial: 'renumber'))
+          ].compact
+        }
+
+        format.html { redirect_to heats_url }
+      end
     end
 
     # The later parts of categories start where the agenda has them now

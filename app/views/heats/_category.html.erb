@@ -1,9 +1,11 @@
 <% category = @categories[cat] %>
 <% solos_only = heats.map {|number, ballrooms| ballrooms.values}.flatten.all? {|heat| heat.category == 'Solo'} %>
-<% locked = category && (@locked || category.locked || solos_only) %>
-<div id="cat-<%= cat.downcase.gsub(/[^\w]+/, '-') %>"
+<%# What isn't one category's, or continues one, can be changed once the agenda is locked %>
+<% base = category || @categories[cat.sub(/ \(continued[^)]*\)\z/, '')] %>
+<% locked = heats.first&.first.to_f != 0 && (@locked || base&.locked || (base && solos_only)) %>
+<div id="cat-<%= section_slug(cat) %>"
   <% if locked %>
-    data-controller="heat-order drop" data-renumber-action="<%= renumber_heats_path %>"
+    data-controller="heat-order drop" data-renumber-action="<%= renumber_heats_path(id: "cat-#{section_slug(cat)}") %>"
     data-drop-action="<%= drop_heats_path %>"<% end %>>
   <div class="mt-8 flex justify-between items-center group">
     <% if %w(Uncategorized Unscheduled).include? cat %>
