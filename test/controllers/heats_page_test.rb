@@ -170,4 +170,18 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     assert_equal 2, shown.length
     assert_equal shown, moved
   end
+
+  test "has each button once after moving a heat" do
+    heats = [heat('First', 1), heat('Second', 2), heat('Third', 4), heat('Gone', -5)]
+    heats.each { |heat| heat.update_columns(prev_number: heat.number) }
+    drop heats.first.id, '-2'
+    assert_select 'turbo-stream[target=renumber] #renumber' do
+      %w[Clean Renumber Undo].each { |name| assert_select 'button', { text: name, count: 1 } }
+    end
+
+    get heats_url
+    assert_select '#renumber' do
+      %w[Clean Renumber Undo].each { |name| assert_select 'button', { text: name, count: 1 } }
+    end
+  end
 end
