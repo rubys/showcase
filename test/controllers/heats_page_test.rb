@@ -84,4 +84,12 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     assert_equal [1, 2, 3], numbers(*solos)
     assert_equal [901, 902, 903], solos.map { |heat| heat.solo.reload.order }
   end
+
+  test "a part without heats doesn't affect which part heats are in" do
+    @category.update!(split: '1')
+    second = CatExtension.create!(category: @category, order: 901, part: 2, start_heat: 2)
+    CatExtension.create!(category: @category, order: 902, part: 3)
+    heats = [heat('First', 1), heat('Second', 2), heat('Late', 0)]
+    assert_equal [@category, second, @category], heats.map { |heat| Heat.find(heat.id).dance_category }
+  end
 end

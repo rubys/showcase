@@ -69,22 +69,11 @@ class Heat < ApplicationRecord
     return unless cat
     return cat if cat.split.blank?
 
-    # Use loaded extensions if available to avoid N+1 queries
-    extensions = if cat.association(:extensions).loaded?
-      cat.extensions.sort_by { |ext| ext.start_heat || 0 }
-    else
-      cat.extensions.order(:start_heat)
-    end
+    # Use loaded extensions if available to avoid N+1 queries.  A part that has
+    # no heats doesn't start anywhere.
+    extensions = cat.extensions.select(&:start_heat).sort_by(&:start_heat)
 
-    if extensions.empty?
-      cat
-    elsif extensions.first.start_heat == nil or number == nil
-      cat
-    elsif number < extensions.first.start_heat
-      cat
-    else
-      extensions.reverse.find { |ext| number >= ext.start_heat } || cat
-    end
+    extensions.reverse.find { |ext| number >= ext.start_heat } || cat
   end
 
   # What to call heats of several dances danced together: the first category found, as a dance may be
