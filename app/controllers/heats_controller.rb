@@ -167,6 +167,8 @@ class HeatsController < ApplicationController
 
   # POST /heats/redo
   def redo
+    return if refuse_when_locked(heats_url)
+
     schedule_heats
     notice = "#{Heat.maximum(:number).to_i} heats generated."
 
@@ -180,6 +182,8 @@ class HeatsController < ApplicationController
 
   # POST /heats/undo
   def undo
+    return if refuse_when_locked(heats_url)
+
     count = Heat.where('prev_number != number').update_all 'number = prev_number'
 
     # solos had the order that they have on the agenda then
@@ -195,6 +199,8 @@ class HeatsController < ApplicationController
 
   # POST /heats/clean
   def clean
+    return if refuse_when_locked(heats_url)
+
     # Remove all scratched heats (number < 0) and orphaned entries
     scratched_count = Heat.where(number: ...0).count
     Heat.where(number: ...0).each {|heat| heat.destroy}
@@ -266,6 +272,7 @@ class HeatsController < ApplicationController
       end
 
     else
+      return if refuse_when_locked(heats_url)
 
       # remove all scratches and orphaned entries
       Heat.where(number: ...0).each {|heat| heat.destroy}

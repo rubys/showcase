@@ -192,7 +192,9 @@ class EventController < ApplicationController
       if tab == 'Categories'
         dest = categories_path(settings: 'on')
 
-        if redo_schedule
+        if redo_schedule && @event.locked?
+          notice += " The agenda is locked, so its heats are as they were."
+        elsif redo_schedule
           schedule_heats
           notice = "#{Heat.maximum(:number).to_i} heats generated."
         end

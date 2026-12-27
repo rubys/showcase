@@ -2,6 +2,13 @@ module HeatScheduler
   include Printable
   include MultiLevelSplitter
 
+  # Pages opened before the agenda was locked still have the buttons that it takes away.
+  def refuse_when_locked(return_to)
+    return false unless Event.current.locked?
+    redirect_to return_to, notice: "The agenda is locked; unlock it to do that."
+    true
+  end
+
   def build_true_order
     true_order = {}
     dance_orders = Dance.all.group_by(&:name).map {|name, list| [name, list.map(&:order)]}

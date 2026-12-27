@@ -183,6 +183,8 @@ class CategoriesController < ApplicationController
 
   # POST /categories/redo
   def redo
+    return if refuse_when_locked(categories_url)
+
     schedule_heats
     redirect_to categories_url, notice: "#{Heat.maximum(:number).to_i} heats generated."
   end
