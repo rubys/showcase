@@ -630,6 +630,13 @@ module HeatScheduler
         solos[cat].sort_by {|group| group.first.solo.order} +
         multis[cat]
 
+      # Put a locked category back the way it was before it's split into parts,
+      # as all of its parts are locked
+      if cat&.locked
+        groups = locked_groups(groups)
+        cat.update! locked: false if groups.empty?
+      end
+
       if cat
         extensions_needed = 0
 
@@ -680,23 +687,23 @@ module HeatScheduler
     cats.each do |cat, groups|
       if cat.instance_of? CatExtension
         cat.update! start_heat: heat
-      elsif cat&.locked
-        # Under block ordering a group holds Blocks, not Heats, and a Block has
-        # no number of its own -- unpack them so the locked layout is rebuilt
-        # from the numbers the heats already carry.
-        heats = groups.flat_map {|group| group.each.to_a}.
-          flat_map {|member| member.is_a?(Block) ? member.heats : member}.
-          select {|heat| heat.number.to_f > 0}.sort_by {|heat| heat.number}
-        groups = heats.group_by {|heat| heat.number}.values.
-          map {|heats| Group.new(heats)}
-        cats[cat] = groups
-        cat.update! locked: false if groups.empty?
       end
 
       heat += groups.length
     end
 
     cats.values.flatten
+  end
+
+  # The groups a locked category had, from the numbers its heats already carry.
+  # Under block ordering a group holds Blocks, not Heats, and a Block has no
+  # number of its own, so they're unpacked.
+  def locked_groups(groups)
+    heats = groups.flat_map {|group| group.each.to_a}.
+      flat_map {|member| member.is_a?(Block) ? member.heats : member}.
+      select {|heat| heat.number.to_f > 0}
+
+    heats.group_by {|heat| heat.number}.sort.map {|_number, list| Group.new(list)}
   end
 
   # Pack consecutive multi-dance split groups to reduce heat count.

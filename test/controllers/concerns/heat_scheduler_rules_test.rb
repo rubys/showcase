@@ -60,4 +60,16 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     group.remove(900, 0, 0, 1, 1, avoiding)
     assert group.add?(900, 0, 0, 1, 1, avoided)
   end
+
+  test "keeps every part of a locked category" do
+    heats = 6.times.map { |i| heat(couple("Couple #{i}"), 6 - i) }
+    @category.update!(locked: true, split: '2')
+    before = layout(heats)
+    assert_equal 6, before.length
+
+    @scheduler.schedule_heats
+    assert_equal before, layout(heats)
+    assert_equal 2, @category.extensions.count
+    assert @category.reload.locked
+  end
 end
