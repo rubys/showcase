@@ -200,4 +200,20 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     @scheduler.rescue_single_heat(solos.last, [late.lead], times)
     assert_equal 2, solos.last.reload.number
   end
+
+  test "moves heats for availability when their entry wouldn't be accepted now" do
+    late = couple('Late')
+    late.lead.update!(available: '<2026-01-01T12:00')
+    heats = [heat(couple('First'), 1), heat(late, 2)]
+    late.update_columns(instructor_id: people(:instructor_two).id)
+    assert_not late.reload.valid?
+    times = [nil, Time.parse('2026-01-01T11:00'), Time.parse('2026-01-01T13:00')]
+    @scheduler.define_singleton_method(:generate_agenda) do
+      @start = times
+      @heats = [[1, [heats.first]], [2, [heats.last]]]
+    end
+
+    @scheduler.exchange_heats([late.lead])
+    assert_equal [2, 1], heats.map { |heat| heat.reload.number }
+  end
 end

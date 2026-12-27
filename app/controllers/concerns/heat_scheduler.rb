@@ -1403,18 +1403,25 @@ module HeatScheduler
         destination = Heat.where(number: best_alternate).all.to_a
 
         ActiveRecord::Base.transaction do
-          source.each {|heat| heat.update!(number: best_alternate)}
-          destination.each {|heat| heat.update!(number: original)}
+          source.each {|heat| move_heat(heat, best_alternate)}
+          destination.each {|heat| move_heat(heat, original)}
         end
 
         pinned.add best_alternate
       else
         # Don't unschedule solos even if no alternate can be found
         unless heat.category == 'Solo'
-          heat.update(number: 0)
+          move_heat(heat, 0)
         end
       end
     end
+  end
+
+  # An entry that was fine when it was made may not be now, which is no reason
+  # not to schedule it.
+  def move_heat(heat, number)
+    heat.number = number
+    heat.save! validate: false
   end
 
   # Score a potential heat swap based on availability conflict resolution
@@ -1579,7 +1586,7 @@ module HeatScheduler
     
     # Move the heat to the best candidate slot
     if best_candidate
-      heat.update!(number: best_candidate.number)
+      move_heat(heat, best_candidate.number)
     end
   end
   
@@ -1675,7 +1682,7 @@ module HeatScheduler
         
         # If this heat violates their availability, unschedule it
         unless eligible.include?(heat.number.to_f)
-          heat.update!(number: 0)
+          move_heat(heat, 0)
         end
       end
     end
