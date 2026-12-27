@@ -55,14 +55,14 @@
        <% end %>
        </ul>
        </td>
-       <td class="row"><%= link_to heat.lead.display_name, polymorphic_path(heat.lead, anchor: 'heats') %></td>
+       <td class="row"><%= link_to heat.lead.display_name, polymorphic_path(heat.lead, anchor: 'heats') %>
        <% solo.formations.each_with_index do |formation, index| %>
          <% if index % 2 == 0 and formation.on_floor %>
          <br><%= link_to formation.person.display_name, polymorphic_path(formation.person, anchor: 'heats') %>
          <% end %>
        <% end %>
        </td>
-       <td class="row"><%= link_to heat.follow.display_name, polymorphic_path(heat.follow, anchor: 'heats') %></td>
+       <td class="row"><%= link_to heat.follow.display_name, polymorphic_path(heat.follow, anchor: 'heats') %>
        <% solo.formations.each_with_index do |formation, index| %>
          <% if index % 2 == 1 and formation.on_floor %>
          <br><%= link_to formation.person.display_name, polymorphic_path(formation.person, anchor: 'heats') %>
@@ -70,7 +70,7 @@
        <% end %>
        <td class="px-4">
          <form method="get" action="<%= solo.formations.empty? ? edit_solo_path(solo) : edit_formation_path(solo) %>">
-         <input type="hidden" name="return-to" value=<%= solos_studio_path(@studio) %>>
+         <input type="hidden" name="return_to" value="<%= solos_studio_path(@studio) %>">
          <button type="submit" class='group-hover:inline hidden x-2 rounded-lg py-1 px-2 text-white bg-blue-600 font-medium'>Edit</button>
          </form>
        </td>

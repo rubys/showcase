@@ -218,4 +218,21 @@ class SoloChangesTest < ActionDispatch::IntegrationTest
     assert_not_empty later
     assert_equal first.map(&:id).sort, now.map(&:id).sort
   end
+
+  test "a studio's solos has everyone in a formation in its table" do
+    dancer = Person.create!(name: 'Third, Theo', type: 'Student', role: 'Leader', studio: @student.studio, level: levels(:one), age: ages(:one))
+    Formation.create!(solo: @solo, person: dancer, on_floor: true)
+
+    get solos_studio_url(@student.studio)
+    assert_select "tr#solo_#{@solo.id} td a", text: dancer.display_name
+  end
+
+  test "saving a solo from a studio's solos goes back there" do
+    list = solos_studio_path(@student.studio)
+    get list
+    query = css_select("tr#solo_#{@solo.id} form input[type=hidden]").to_h { |field| [field['name'].to_sym, field['value']] }
+
+    save_form(@solo, {}, **query)
+    assert_redirected_to list
+  end
 end
