@@ -196,6 +196,7 @@ class HeatsController < ApplicationController
         map(&:base_dance_category).uniq.each {|category| order_solos(category)}
     end
 
+    restart_parts
     notice = "#{helpers.pluralize count, 'heat'} undone."
     redirect_to heats_url, notice: notice
   end
@@ -206,6 +207,8 @@ class HeatsController < ApplicationController
     scratched_count = Heat.where(number: ...0).count
     Heat.where(number: ...0).each {|heat| heat.destroy}
     Entry.includes(:heats).where(heats: {id: nil}).each {|entry| entry.destroy}
+
+    restart_parts
 
     redirect_to heats_url, notice: "#{helpers.pluralize scratched_count, 'scratched heat'} removed."
   end
@@ -273,7 +276,7 @@ class HeatsController < ApplicationController
       Heat.where(number: ...0).each {|heat| heat.destroy}
       Entry.includes(:heats).where(heats: {id: nil}).each {|entry| entry.destroy}
 
-      generate_agenda
+      generate_agenda(by_level: false)
       unique_heat_numbers = @agenda.map {|category, heats| heats.map {|heat| heat.first.to_f}}.
         flatten.select {|number| number > 0}.uniq.sort
       newnumbers = unique_heat_numbers.zip(1..).to_h
@@ -298,6 +301,8 @@ class HeatsController < ApplicationController
         end
       end
     end
+
+    restart_parts
 
     if source
       respond_to do |format|
@@ -340,6 +345,8 @@ class HeatsController < ApplicationController
         cat = heat.dance_category
       end
     end
+
+    restart_parts
 
     respond_to do |format|
       format.turbo_stream {
@@ -390,6 +397,7 @@ class HeatsController < ApplicationController
     end
 
     source.save! validate: false
+    restart_parts
 
     respond_to do |format|
       format.turbo_stream {
@@ -721,6 +729,11 @@ class HeatsController < ApplicationController
     # Only allow a list of trusted parameters through.
     def heat_params
       params.require(:heat).permit(:number, :category, :dance_id, :ballroom)
+    end
+
+    # The later parts of categories start where the agenda has them now
+    def restart_parts
+      refresh_extension_starts if CatExtension.any?
     end
 
     # Order the solos of a category as they are on the agenda, which is the order

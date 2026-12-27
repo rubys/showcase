@@ -482,12 +482,4 @@ class CategoriesController < ApplicationController
       end
     end
 
-    # Heat#dance_category identifies a part by the heat it starts with.
-    def refresh_extension_starts
-      generate_agenda(by_level: false)
-
-      CatExtension.all.each do |ext|
-        ext.update_column(:start_heat, @agenda[ext.name]&.first&.first)
-      end
-    end
 end

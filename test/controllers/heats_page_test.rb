@@ -92,4 +92,17 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     heats = [heat('First', 1), heat('Second', 2), heat('Late', 0)]
     assert_equal [@category, second, @category], heats.map { |heat| Heat.find(heat.id).dance_category }
   end
+
+  test "keeps heats in their part of a category when renumbering" do
+    @category.update!(split: '2')
+    part = CatExtension.create!(category: @category, order: 901, part: 2, start_heat: 13)
+    heats = [heat('First', 11), heat('Second', 12), heat('Third', 13), heat('Fourth', 14)]
+    parts = -> { heats.map { |heat| Heat.find(heat.id).dance_category } }
+    before = parts.call
+    assert_equal [@category, @category, part, part], before
+
+    post renumber_heats_url
+    assert_equal [1, 2, 3, 4], numbers(*heats)
+    assert_equal before, parts.call
+  end
 end
