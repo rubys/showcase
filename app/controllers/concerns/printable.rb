@@ -1,5 +1,5 @@
 module Printable
-  def generate_agenda(expand_multi_heats: true)
+  def generate_agenda(expand_multi_heats: true, by_level: true)
     event = Event.current
 
     @heats = Heat.order('abs(number)').includes(
@@ -414,7 +414,7 @@ module Printable
       end
     end
 
-    if event.heat_range_level == 0
+    if by_level && event.heat_range_level == 0
       heat_level = Heat.joins(:entry).pluck(:number, :level_id).to_h
       agenda = @agenda
       @agenda = {}

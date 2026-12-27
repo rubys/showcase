@@ -18,7 +18,7 @@ class CategoriesController < ApplicationController
   # GET /categories or /categories.json
   def index
     @include_times = true  # Override for admin view
-    generate_agenda
+    generate_agenda(by_level: false)
     @agenda = @agenda.to_h
     @categories = (Category.all + CatExtension.all).sort_by {|cat| cat.order}
     @agenda_rows = agenda_rows
@@ -48,7 +48,7 @@ class CategoriesController < ApplicationController
   # GET /categories/1/edit
   def edit
     @include_times = true  # Override for admin view
-    generate_agenda
+    generate_agenda(by_level: false)
     @day_placeholder = Date::DAYNAMES[@cat_start&.dig(@category.name)&.wday || 7]
     @event_date = Event.current.date
 
@@ -107,7 +107,7 @@ class CategoriesController < ApplicationController
 
     if @category.instance_of?(Category) && (!params[:category][:split].blank? || @category.extensions.any?)
       @include_times = true  # Override for admin view
-      generate_agenda
+      generate_agenda(by_level: false)
 
       # Collect all agenda entries for this category (including split/continued versions)
       category_heats = @agenda.select { |key, _| key == @category.name || key.start_with?("#{@category.name} (continued") }.values.flatten(1)
@@ -152,7 +152,7 @@ class CategoriesController < ApplicationController
         if redo_agenda
           ActiveRecord::Base.connection.query_cache.clear
           @include_times = true  # Override for admin view
-          generate_agenda
+          generate_agenda(by_level: false)
         end
 
         format.html { redirect_to categories_url, notice: "#{@category.name} was successfully updated." }
@@ -190,7 +190,7 @@ class CategoriesController < ApplicationController
   # POST /categories/drop
   def drop
     @include_times = true  # Override for admin view
-    generate_agenda
+    generate_agenda(by_level: false)
     rows = agenda_rows
     source = rows.find {|row| row.drag_id == params[:source].to_s}
     target = rows.find {|row| row.drag_id == params[:target].to_s}
@@ -456,7 +456,7 @@ class CategoriesController < ApplicationController
 
     def renumber_extensions
       @include_times = true  # Override for admin view
-      generate_agenda
+      generate_agenda(by_level: false)
 
       ActiveRecord::Base.transaction do
         renumber_heats_to_match(agenda_rows)
@@ -484,7 +484,7 @@ class CategoriesController < ApplicationController
 
     # Heat#dance_category identifies a part by the heat it starts with.
     def refresh_extension_starts
-      generate_agenda
+      generate_agenda(by_level: false)
 
       CatExtension.all.each do |ext|
         ext.update_column(:start_heat, @agenda[ext.name]&.first&.first)
