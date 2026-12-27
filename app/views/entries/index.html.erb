@@ -547,12 +547,12 @@
                 <% if ml.couple_type.present? %>
                   <%
                     # Show dropdown to allow collapsing back to "All"
-                    couple_siblings = @multi_levels.select { |m|
+                    beside = @multi_levels.select { |m|
                       m.start_level == ml.start_level && m.stop_level == ml.stop_level &&
                       m.start_age == ml.start_age && m.stop_age == ml.stop_age &&
                       m.couple_type.present?
                     }
-                    couple_options = [['All', '']] + couple_siblings.map { |m| [m.couple_type, m.couple_type] }
+                    couple_options = [['All', '']] + beside.map { |m| [m.couple_type, m.couple_type] }
                   %>
                   <%= form_with url: split_multi_entries_path, method: :post, data: { controller: "auto-submit" } do |f| %>
                     <%= f.hidden_field :multi_level_id, value: ml.id %>
