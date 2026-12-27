@@ -14,10 +14,12 @@ class ApplicationController < ActionController::Base
   def self.permit_site_owners(*actions, trust_level: 0)
     skip_before_action :authenticate_user, only: actions
 
+    # Blocks, not method names: a second before_action with the same name replaces
+    # the first, which would leave the first call's actions without any check.
     if User.trust_level >= trust_level
-      before_action :authenticate_site_owner, only: actions
+      before_action(only: actions) { authenticate_site_owner }
     else
-      before_action :authenticate_event_owner, only: actions
+      before_action(only: actions) { authenticate_event_owner }
     end
   end
 
