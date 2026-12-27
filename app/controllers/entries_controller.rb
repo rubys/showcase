@@ -415,45 +415,59 @@ class EntriesController < ApplicationController
     dance_id = params[:dance_id].to_i
     new_name = params[:name]
 
-    # Determine which type of split operation this is
-    if params[:stop_level].present? && params[:stop_level].to_i > 0
-      # Level split
-      if multi_level_id.blank?
-        perform_initial_split(dance_id, params[:stop_level].to_i)
-      else
-        perform_update_split(multi_level_id.to_i, params[:stop_level].to_i)
+    dance = Dance.find(params[:dance].to_i)
+    notice = nil
+
+    Dance.transaction(requires_new: true) do
+      misplaced = misplaced_heats(dance.name)
+
+      # Determine which type of split operation this is
+      if params[:stop_level].present? && params[:stop_level].to_i > 0
+        # Level split
+        if multi_level_id.blank?
+          perform_initial_split(dance_id, params[:stop_level].to_i)
+        else
+          perform_update_split(multi_level_id.to_i, params[:stop_level].to_i)
+        end
+      elsif params[:stop_age].present? && params[:stop_age].to_i > 0
+        # Age split
+        if multi_level_id.blank?
+          # Initial age split (no multi_levels exist yet)
+          perform_initial_age_split(dance_id, params[:stop_age].to_i)
+        else
+          perform_age_split(multi_level_id.to_i, params[:stop_age].to_i)
+        end
+      elsif params[:couple_split].present?
+        # Couple type split
+        if multi_level_id.blank?
+          # Initial couple split (no multi_levels exist yet)
+          perform_initial_couple_split(dance_id, params[:couple_split])
+        else
+          perform_couple_split(multi_level_id.to_i, params[:couple_split])
+        end
+      elsif params.key?(:couple_split) && params[:couple_split].blank? && multi_level_id.present?
+        # Couple type collapse - user selected "All" for a multi_level with couple_type
+        perform_couple_collapse(multi_level_id.to_i)
+      elsif new_name.present? && multi_level_id.present?
+        # Just updating the name
+        multi_level = MultiLevel.find(multi_level_id.to_i)
+        multi_level.update!(name: new_name)
       end
-    elsif params[:stop_age].present? && params[:stop_age].to_i > 0
-      # Age split
-      if multi_level_id.blank?
-        # Initial age split (no multi_levels exist yet)
-        perform_initial_age_split(dance_id, params[:stop_age].to_i)
-      else
-        perform_age_split(multi_level_id.to_i, params[:stop_age].to_i)
+
+      # Reassign all heats to their correct split dances based on current MultiLevel configuration
+      reassign_heats_to_splits(dance.name)
+
+      # Every couple competes in one split
+      misplaced = misplaced_heats(dance.name) - misplaced
+      if misplaced.any?
+        couples = helpers.pluralize(misplaced.map(&:entry_id).uniq.length, 'couple')
+        notice = "Nothing was changed: that would leave #{couples} in no split, or in more than one."
+        raise ActiveRecord::Rollback
       end
-    elsif params[:couple_split].present?
-      # Couple type split
-      if multi_level_id.blank?
-        # Initial couple split (no multi_levels exist yet)
-        perform_initial_couple_split(dance_id, params[:couple_split])
-      else
-        perform_couple_split(multi_level_id.to_i, params[:couple_split])
-      end
-    elsif params.key?(:couple_split) && params[:couple_split].blank? && multi_level_id.present?
-      # Couple type collapse - user selected "All" for a multi_level with couple_type
-      perform_couple_collapse(multi_level_id.to_i)
-    elsif new_name.present? && multi_level_id.present?
-      # Just updating the name
-      multi_level = MultiLevel.find(multi_level_id.to_i)
-      multi_level.update!(name: new_name)
     end
 
-    # Reassign all heats to their correct split dances based on current MultiLevel configuration
-    dance = Dance.find(params[:dance].to_i)
-    reassign_heats_to_splits(dance.name)
-
     # Redirect back to the entries page with the same query params
-    redirect_to dance_entries_path(params[:dance])
+    redirect_to dance_entries_path(params[:dance]), notice: notice
   end
 
   # POST /entries/reset_splits

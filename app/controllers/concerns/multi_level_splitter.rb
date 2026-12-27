@@ -296,110 +296,63 @@ module MultiLevelSplitter
       end
     end
 
-    # Update an existing level split (shrink or expand)
+    # Update an existing level split (shrink or expand). Heats are moved by reassign_heats_to_splits.
     def perform_update_split(multi_level_id, new_stop)
       multi_level = MultiLevel.find(multi_level_id)
-      old_stop = multi_level.stop_level
-      dance = multi_level.dance
-      all_levels = Level.order(:id).all
+      old_start, old_stop = multi_level.start_level, multi_level.stop_level
+      return if new_stop == old_stop || new_stop < old_start
 
-      # Get all multi_levels for this dance set (same name) with the same couple_type
       # Level splits should only affect siblings within the same couple_type group
-      all_dances = Dance.where(name: dance.name)
-      all_multi_levels = MultiLevel.where(dance: all_dances, couple_type: multi_level.couple_type)
-        .order(:start_level).to_a
+      all_dances = Dance.where(name: multi_level.dance.name)
+      siblings = MultiLevel.where(dance: all_dances, couple_type: multi_level.couple_type)
+        .order(:start_level, :start_age).to_a
 
-      current_index = all_multi_levels.index(multi_level)
+      # Levels are split before ages, so those that split the same levels by age change together
+      same_levels = siblings.select { |ml| ml.start_level == old_start && ml.stop_level == old_stop }
+      following = siblings.select { |ml| ml.start_level > old_stop }
+
+      same_levels.each do |ml|
+        ml.update!(stop_level: new_stop)
+        rename_multi_level(ml)
+      end
 
       if new_stop < old_stop
-        # Shrinking this range - need to handle heats and possibly create new split
-        handle_shrink(multi_level, new_stop, old_stop, all_multi_levels, current_index, all_levels)
-      elsif new_stop > old_stop
-        # Expanding this range - adjust next multi_level
-        handle_expand(multi_level, new_stop, old_stop, all_multi_levels, current_index, all_levels)
-      end
-    end
-
-    def handle_shrink(multi_level, new_stop, old_stop, all_multi_levels, current_index, all_levels)
-      # Update this multi_level
-      multi_level.update!(stop_level: new_stop)
-      rename_multi_level(multi_level)
-
-      # Check if there's a next multi_level
-      if current_index < all_multi_levels.length - 1
-        next_multi = all_multi_levels[current_index + 1]
-
-        # Adjust next multi_level's start
-        next_multi.update!(start_level: new_stop + 1)
-        rename_multi_level(next_multi)
-
-        # Move heats from current dance to next dance if they're outside the new range
-        Heat.where(dance: multi_level.dance).includes(entry: :level).each do |heat|
-          if heat.entry.level_id > new_stop
-            heat.update_columns(dance_id: next_multi.dance_id)
-          end
-        end
+        next_level = following.map(&:start_level).min
+        start_at(following.select { |ml| ml.start_level == next_level }, new_stop + 1)
+        create_level_split(multi_level, new_stop + 1, old_stop, any_age: same_levels.many?) if following.empty?
       else
-        # This is the last multi_level, need to create a new one
-        original_dance = Dance.find_by(name: multi_level.dance.name, order: 0..)
-        new_dance = create_split_dance_with_children(original_dance)
-
-        # Create new multi_level, preserving couple_type from the original
-        MultiLevel.create!(
-          name: format_full_name(multi_level.couple_type, new_stop + 1, old_stop),
-          dance: new_dance,
-          start_level: new_stop + 1,
-          stop_level: old_stop,
-          couple_type: multi_level.couple_type
-        )
-
-        # Move heats
-        Heat.where(dance: multi_level.dance).includes(entry: :level).each do |heat|
-          if heat.entry.level_id > new_stop
-            heat.update_columns(dance_id: new_dance.id)
-          end
+        consumed, rest = following.partition { |ml| ml.stop_level <= new_stop }
+        consumed.each do |ml|
+          ml.destroy!
+          remove_split_dance(ml.dance)
         end
+        start_at(rest.select { |ml| ml.start_level <= new_stop }, new_stop + 1)
+
+        cleanup_if_single_remaining(all_dances)
       end
     end
 
-    def handle_expand(multi_level, new_stop, old_stop, all_multi_levels, current_index, all_levels)
-      # Update this multi_level
-      multi_level.update!(stop_level: new_stop)
-      rename_multi_level(multi_level)
-
-      # Process all subsequent multi_levels that fall within the new range
-      (current_index + 1...all_multi_levels.length).each do |idx|
-        next_multi = all_multi_levels[idx]
-
-        # Move heats from next dance to current dance if they fall within new stop level
-        Heat.where(dance: next_multi.dance).includes(entry: :level).each do |heat|
-          if heat.entry.level_id <= new_stop
-            heat.update_columns(dance_id: multi_level.dance_id)
-          end
-        end
-
-        # If this multi_level is completely subsumed by the expansion
-        if next_multi.stop_level <= new_stop
-          # Delete this multi_level and its dance if it has negative order
-          next_dance = next_multi.dance
-          next_multi.destroy!
-          remove_split_dance(next_dance)
-        elsif next_multi.start_level <= new_stop
-          # This multi_level is partially subsumed - adjust its start
-          next_multi.update!(start_level: new_stop + 1)
-          rename_multi_level(next_multi)
-
-          # Stop processing - we've adjusted the adjacent split
-          break
-        else
-          # This multi_level is completely beyond the new stop - stop processing
-          break
-        end
+    def start_at(multi_levels, start_level)
+      multi_levels.each do |ml|
+        ml.update!(start_level: start_level)
+        rename_multi_level(ml)
       end
+    end
 
-      # Check if we're back to a single multi_level
-      all_dances = Dance.where(name: multi_level.dance.name)
-      cleanup_if_single_remaining(all_dances)
+    # A new split for the levels left over by another
+    def create_level_split(multi_level, start_level, stop_level, any_age:)
+      original_dance = Dance.find_by(name: multi_level.dance.name, order: 0..) || multi_level.dance
+      ages = any_age ? [nil, nil] : [multi_level.start_age, multi_level.stop_age]
+
+      MultiLevel.create!(
+        name: format_full_name(multi_level.couple_type, start_level, stop_level, *ages),
+        dance: create_split_dance_with_children(original_dance),
+        start_level: start_level,
+        stop_level: stop_level,
+        start_age: ages.first,
+        stop_age: ages.last,
+        couple_type: multi_level.couple_type
+      )
     end
 
     #
@@ -500,7 +453,7 @@ module MultiLevelSplitter
       old_stop_age = multi_level.stop_age || age_ids.max
 
       # No change needed
-      return if new_stop_age == old_stop_age
+      return if new_stop_age == old_stop_age || new_stop_age < min_age
 
       original_dance = Dance.find_by(name: dance.name, order: 0..) || dance
 
@@ -603,7 +556,12 @@ module MultiLevelSplitter
         .where(start_level: multi_level.start_level, stop_level: multi_level.stop_level)
         .where(couple_type: multi_level.couple_type).to_a
 
-      if remaining_siblings.length == 1
+      # unless another split has some of the same levels, and the other ages
+      others = MultiLevel.where(dance: all_dances).where.not(id: remaining_siblings).to_a
+        .select { |ml| [ml.couple_type, multi_level.couple_type].uniq.one? || ml.couple_type.blank? || multi_level.couple_type.blank? }
+      levels = multi_level.start_level..multi_level.stop_level
+
+      if remaining_siblings.length == 1 && others.none? { |ml| splits_overlap?(ml, levels, nil) }
         # Remove age range to indicate no age split
         remaining = remaining_siblings.first
         remaining.update!(start_age: nil, stop_age: nil)
@@ -751,36 +709,46 @@ module MultiLevelSplitter
     # Collapse couple type splits back to a single group
     def perform_couple_collapse(multi_level_id)
       multi_level = MultiLevel.find(multi_level_id)
-      dance = multi_level.dance
+      return if multi_level.couple_type.blank?
 
-      # Get all dances with the same name
-      all_dances = Dance.where(name: dance.name)
+      # Each couple type has the levels that it has couples in, so these may not be the same: take in
+      # all that have a level and age in common
+      all_dances = Dance.where(name: multi_level.dance.name)
+      others = MultiLevel.where(dance: all_dances).where.not(id: multi_level.id).order(:id).to_a
+      levels = multi_level.start_level..multi_level.stop_level
+      ages = (multi_level.start_age..multi_level.stop_age if multi_level.start_age)
 
-      # Get all siblings with same level/age ranges but different couple types
-      siblings = MultiLevel.where(dance: all_dances)
-        .where(start_level: multi_level.start_level, stop_level: multi_level.stop_level)
-        .where(start_age: multi_level.start_age, stop_age: multi_level.stop_age)
-        .where.not(couple_type: nil)
-        .to_a
+      while (sibling = others.find { |ml| splits_overlap?(ml, levels, ages) })
+        others.delete(sibling)
+        levels = [levels.begin, sibling.start_level].min..[levels.end, sibling.stop_level].max
+        ages = ([ages.begin, sibling.start_age].min..[ages.end, sibling.stop_age].max if ages && sibling.start_age)
 
-      return if siblings.empty?
-
-      # Move all heats from sibling dances to this dance
-      siblings.each do |sibling|
-        next if sibling == multi_level  # Skip self
-        Heat.where(dance: sibling.dance).update_all(dance_id: multi_level.dance_id)
-
-        # Delete the sibling's dance if it has negative order
-        sibling_dance = sibling.dance
         sibling.destroy!
-        remove_split_dance(sibling_dance)
+        remove_split_dance(sibling.dance)
       end
 
-      # Remove couple_type from the remaining multi_level and update name
-      multi_level.update!(couple_type: nil)
-      multi_level.update!(name: base_name_without_couple(multi_level))
+      same = levels == (multi_level.start_level..multi_level.stop_level) && ages&.begin == multi_level.start_age && ages&.end == multi_level.stop_age
+      multi_level.update!(couple_type: nil, name: base_name_without_couple(multi_level),
+        start_level: levels.begin, stop_level: levels.end, start_age: ages&.begin, stop_age: ages&.end)
+      rename_multi_level(multi_level) unless same
 
       # Check if we're back to a single multi_level overall
       cleanup_if_single_remaining(all_dances, check_age_range: true)
+    end
+
+    def splits_overlap?(ml, levels, ages)
+      levels.overlap?(ml.start_level..ml.stop_level) &&
+        (ages.nil? || ml.start_age.nil? || ages.overlap?(ml.start_age..ml.stop_age))
+    end
+
+    # Heats that aren't in exactly one split, for a competition that has them
+    def misplaced_heats(dance_name)
+      all_dances = Dance.where(name: dance_name)
+      multi_levels = MultiLevel.where(dance: all_dances).to_a
+      return [] if multi_levels.empty?
+
+      Heat.where(dance: all_dances).includes(entry: [:lead, :follow]).to_a.reject do |heat|
+        multi_levels.one? { |ml| entry_matches_multi_level?(heat.entry, ml) }
+      end
     end
 end
