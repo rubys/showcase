@@ -44,12 +44,23 @@ class FormationsController < ApplicationController
 
   # GET /formations/1/edit
   def edit
-    @formation = @solo.formations.map {|record| record.person_id}
+    @formation = @solo.formations.map {|record| record.person_id}.uniq
     form_init(params[:primary], @solo.heat.entry)
     @levels.push ["All Levels", 0]
     @ages.push ["All Ages", 0]
 
-    @partner = @solo.heat.entry.partner(@person).id
+    @entry = @solo.heat.entry
+    partner = @entry.partner(@person)
+    @partner = partner.id
+    keep_choices(@entry, partner) unless @person.id == 0
+
+    @solo.formations.map(&:person).each do |dancer|
+      if dancer.type == 'Student'
+        @students << dancer unless @students.include? dancer
+      elsif !@instructors.values.include? dancer.id
+        @instructors[dancer.display_name] = dancer.id
+      end
+    end
 
     if Event.current.agenda_based_entries?
       dances = Dance.where(order: 0...).by_name
@@ -70,6 +81,8 @@ class FormationsController < ApplicationController
     @instructor = @solo.heat.entry.instructor
     @age = @solo.heat.entry.age_id
     @level = @solo.heat.entry.level_id
+    @combo_dances = keep_dance(@dances, @solo.combo_dance)
+    @dances = keep_dance(@dances, @solo.heat.dance)
     @dance = @solo.heat.dance.id
     @number = @solo.heat.number
 

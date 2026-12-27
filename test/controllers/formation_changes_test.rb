@@ -116,4 +116,32 @@ class FormationChangesTest < ActionDispatch::IntegrationTest
     save_form({ 'solo[on_floor]' => '1' })
     assert_equal [true, true], on_floor
   end
+
+  test "saving a studio's formation unchanged keeps its level" do
+    of_the_studio
+    assert_operator levels(:one).id, :<, Level.maximum(:id)
+    join(@instructor)
+
+    entry = @heat.entry
+    assert_equal entry, save_form.heat.entry
+  end
+
+  test "someone who was added twice is listed once" do
+    2.times { join(@instructor) }
+    get edit_formation_url(@solo)
+    assert_select "#solo-form select[name^='solo[formation]']", 1
+  end
+
+  test "saving a formation unchanged keeps who and what is no longer offered" do
+    Event.current.update!(agenda_based_entries: true)
+    away = Studio.create!(name: 'Far Away', tables: 0)
+    @heat.update!(entry: Entry.create!(lead: dancer('Lee', 'Professional', away), follow: @student, age: ages(:one), level: levels(:one)),
+      dance: Dance.create!(name: 'Split', order: -90, solo_category: categories(:one)))
+    @solo.update!(combo_dance: Dance.create!(name: 'Other', order: -91))
+    dancers = [dancer('Al', 'Professional', away), dancer('Sue', 'Student', away)].each { |person| join(person) }
+    before = [@heat.entry, @heat.dance, @solo.combo_dance, dancers.map(&:id)]
+
+    save_form
+    assert_equal before, [@solo.heat.entry, @solo.heat.dance, @solo.combo_dance, @solo.formations.map(&:person_id)]
+  end
 end
