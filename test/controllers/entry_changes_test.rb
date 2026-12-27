@@ -93,6 +93,13 @@ class EntryChangesTest < ActionDispatch::IntegrationTest
     assert_equal ages(:two).id, Entry.find(@entry.id).age_id
   end
 
+  test "saving a form unchanged leaves the studio to be billed as it was" do
+    @instructor.update!(studio: studios(:two))
+
+    save_form
+    assert_nil Entry.find(@entry.id).studio_id
+  end
+
   test "saving a form unchanged keeps the level of a professional couple" do
     Event.current.update!(pro_heats: true)
     follow = Person.create!(name: 'Follower, Pro', type: 'Professional', studio: @instructor.studio, role: 'Follower')

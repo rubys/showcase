@@ -196,6 +196,7 @@ class EntriesController < ApplicationController
         @studios << @entry.studio
       end
       @studio = @studios.find {|studio| studio.name == @entry.invoice_studio}&.id if @studios.length > 1
+      @split = @entry.invoice_studio == 'Split'
     end
   end
 
@@ -353,7 +354,13 @@ class EntriesController < ApplicationController
         end
       end
 
-      if @entry.update(entry_params)
+      # The studio that is billed anyway is not a choice of studio
+      attributes = entry_params
+      if @entry.studio_id.nil? && @entry.invoice_studios.keys.map { |studio| studio&.id.to_s } == [attributes[:studio_id].to_s]
+        attributes = attributes.except(:studio_id)
+      end
+
+      if @entry.update(attributes)
         format.html { redirect_to entry[:next] || @person, notice: "#{helpers.pluralize @total, 'heat'} #{operation}." }
         format.json { render :show, status: :ok, location: @entry }
       else
