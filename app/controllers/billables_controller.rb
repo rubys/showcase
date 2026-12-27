@@ -113,7 +113,7 @@ class BillablesController < ApplicationController
       count = 0
 
       Person.transaction do
-        params['person'].each do |id, value|
+        (params['person'] || {}).each do |id, value|
           person = Person.find(id)
           if value == '1' and person.package != @billable
             person.update(package: @billable)
