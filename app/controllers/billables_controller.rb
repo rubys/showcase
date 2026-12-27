@@ -101,7 +101,7 @@ class BillablesController < ApplicationController
       format.turbo_stream { render turbo_stream: turbo_stream.replace(id,
         render_to_string(partial: 'group', layout: false, locals: { group: group, id: id })
       )}
-      format.html { redirect_tobillables_url }
+      format.html { redirect_to billables_url }
     end
   end
 
