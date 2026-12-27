@@ -119,4 +119,28 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     @scheduler.schedule_heats
     assert_equal heats.map { |heat| [heat.id] }, layout(heats)
   end
+
+  test "keeps heats to the size of their own category when a dance is in several" do
+    other = Category.create!(name: 'Rules Two', order: 901)
+    split = Dance.create!(name: @dance.name, order: -900, multi_category: other)
+    @category.update!(max_heat_size: 2)
+    small = 4.times.map { |i| heat(couple("Couple #{i}"), category: 'Multi') }
+    large = 4.times.map { |i| heat(couple("Other #{i}"), dance: split, category: 'Multi') }
+
+    %w[L D R].each do |order|
+      @event.update!(heat_order: order)
+      @scheduler.schedule_heats
+      assert_equal [2, 2], layout(small).map(&:length), order
+      assert_equal [4], layout(large).map(&:length), order
+    end
+  end
+
+  test "keeps blocks to the size of their category" do
+    @event.update!(heat_order: 'B')
+    @category.update!(max_heat_size: 2)
+    heats = 4.times.map { |i| heat(couple("Couple #{i}")) }
+
+    @scheduler.schedule_heats
+    assert_equal [2, 2], layout(heats).map(&:length)
+  end
 end

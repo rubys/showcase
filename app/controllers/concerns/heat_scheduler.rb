@@ -206,8 +206,6 @@ module HeatScheduler
       end
     end
 
-    max = event.max_heat_size || 9999
-
     # group entries into heats
     groups = []
     while not heats.empty?
@@ -215,7 +213,7 @@ module HeatScheduler
       # a block puts at most one couple on the floor per dance, so a round's
       # member count is its heat size, and rebalance would trade dance-union
       # size (what a block round actually costs) for even member counts.
-      Group.max = event.heat_order == 'B' ? max : 9999
+      Group.max = event.heat_order == 'B' ? nil : 9999
 
       assignments = {}
       subgroups = []
@@ -341,18 +339,24 @@ module HeatScheduler
         end
       end
 
-      Group.max = group.max_heat_size
-
       if ['R', 'D', 'B'].include? event.heat_order
         assignments = assignments.map {|index, assignment| [heats[index], assignment]}.to_h
       else
         assignments = (0...assignments.length).map {|index| [heats[index], assignments[index]]}.to_h
       end
 
-      rebalance(assignments, subgroups, group.max_heat_size) unless event.heat_order == 'B'
+      # A dance can be in several categories, each with its own size
+      subgroups = subgroups.group_by(&:max_heat_size).flat_map do |limit, list|
+        members = assignments.select {|_entry, group| group.max_heat_size == limit}
+        Group.max = limit
 
-      if event.heat_order == 'D' || event.heat_order == 'R'
-        merge_singletons(assignments, subgroups, group.max_heat_size)
+        rebalance(members, list, limit) unless event.heat_order == 'B'
+
+        if event.heat_order == 'D' || event.heat_order == 'R'
+          merge_singletons(members, list, limit)
+        end
+
+        list
       end
 
       heats.shift assignments.length
@@ -1114,7 +1118,7 @@ module HeatScheduler
         @agenda_category = heat.base_dance_category
       end
 
-      return if @group.size >= @@max
+      return if @group.size >= (@@max || max_heat_size)
       # Skip participant checks for Nobody (id=0) - allows multiple partnerless entries
       return if heat.lead.id != 0 && @participants.include?(heat.lead)
       return if heat.follow.id != 0 && @participants.include?(heat.follow)
