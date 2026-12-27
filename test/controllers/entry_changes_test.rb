@@ -108,4 +108,15 @@ class EntryChangesTest < ActionDispatch::IntegrationTest
     save_form entry
     assert_equal Level.order(:id).first.id, Entry.find(entry.id).level_id
   end
+
+  test "saving a form unchanged keeps closed heats when only open ones are offered" do
+    heat = Heat.create!(number: 5, entry: @entry, dance: dances(:waltz), category: 'Closed')
+    Event.current.update!(include_closed: false)
+
+    save_form
+    assert_equal [[heat.id, 5, 'Closed']], @entry.heats.reload.pluck(:id, :number, :category)
+
+    save_form @entry, "entry[entries][Open][#{dances(:waltz).id}]" => '0'
+    assert_equal(-5, heat.reload.number)
+  end
 end

@@ -154,22 +154,12 @@ class EntriesController < ApplicationController
 
     @next = params[:next]
 
-    shown = @agenda.group_by { |menu| menu[:category] }.
+    menus = @agenda.reject do |menu|
+      (menu[:title] == 'CLOSED CATEGORY' && !@include_closed) || (menu[:title] == 'OPEN CATEGORY' && !@include_open)
+    end
+    shown = menus.group_by { |menu| menu[:category] }.
       transform_values { |menus| menus.flat_map { |menu| menu[:dances].map(&:id) } }
     tally_entry(shown)
-
-    event = Event.current
-    if !event.include_open && event.include_closed
-      @entries['Open'].each do |dance, heats|
-        @entries['Closed'][dance] ||= []
-        @entries['Closed'][dance] += heats
-      end
-    elsif event.include_open && !event.include_closed
-      @entries['Closed'].each do |dance, heats|
-        @entries['Open'][dance] ||= []
-        @entries['Open'][dance] += heats
-      end
-    end
 
     unless @avail.values.include? @partner
       partner = @entry.partner(@person)
@@ -253,16 +243,6 @@ class EntriesController < ApplicationController
     end
 
     event = Event.current
-    if params[:entry][:entries]
-      if event.include_open && !event.include_closed && params[:entry][:entries]['Open']
-        params[:entry][:entries]['Closed'] ||= {}
-        params[:entry][:entries]['Open'].each {|dance, count| params[:entry][:entries]['Closed'][dance] = 0}
-      elsif !event.include_open && event.include_closed && params[:entry][:entries]['Closed']
-        params[:entry][:entries]['Open'] ||= {}
-        params[:entry][:entries]['Closed'].each {|dance, count| params[:entry][:entries]['Open'][dance] = 0}
-      end
-    end
-
     params[:entry][:age_id] = 1 if !event.track_ages
 
     previous = @entry.heats.length
@@ -619,9 +599,20 @@ class EntriesController < ApplicationController
       @entries = {'Closed' => {}, 'Open' => {}, 'Multi' => {}, 'Solo' => {}}
 
       @entry.heats.each do |heat|
-        dances = (@entries[heat.category] ||= {})
+        category = box_category(heat, shown)
+        dances = (@entries[category] ||= {})
         (dances[box_dance_id(heat, shown)] ||= []) << heat
       end
+    end
+
+    # An event with only open or only closed heats may have some of the other
+    # kind from before that was chosen. The form counts them with the rest.
+    def box_category(heat, shown)
+      event = Event.current
+      return heat.category if event.include_open == event.include_closed
+      return heat.category if shown[heat.category]&.include?(heat.dance_id)
+      other = {'Closed' => 'Open', 'Open' => 'Closed'}[heat.category]
+      shown[other]&.include?(heat.dance_id) ? other : heat.category
     end
 
     # A competition that is split has a dance (with a negative order) for each
