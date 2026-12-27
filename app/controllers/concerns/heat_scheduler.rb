@@ -1370,6 +1370,9 @@ module HeatScheduler
         order(:id)
 
       heats.each do |heat|
+        # All heats that have no place yet have the same number, but aren't together
+        next if heat.number == 0
+
         if ok.include? heat.number.to_f
           pinned.add heat.number.to_f
         else
