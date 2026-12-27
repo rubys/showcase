@@ -175,4 +175,47 @@ class SoloChangesTest < ActionDispatch::IntegrationTest
     save_form
     assert_equal dance, @heat.reload.dance
   end
+
+  # Three more: one that isn't scheduled, one that's scratched, and one after them
+  def more_solos
+    @new, @scratched, @last = [0, -6, 7].each_with_index.map do |number, index|
+      heat = Heat.create!(number: number, entry: @entry, dance: dances(:waltz), category: 'Solo')
+      Solo.create!(heat: heat, order: 101 + index)
+    end
+  end
+
+  def numbers = [@solo, @new, @scratched, @last].map { |solo| solo.reload.heat.reload.number }
+
+  test "sorting solos leaves those without a heat number as they are" do
+    more_solos
+    all = Solo.all.to_h { |solo| [solo.id, solo.heat.number] }
+
+    [sort_level_solos_url, sort_gap_solos_url].each do |url|
+      post url
+      assert_equal all.values.sort, Heat.where(id: Solo.select(:heat_id)).map(&:number).sort
+      assert_equal [0, -6], numbers[1, 2]
+    end
+  end
+
+  test "dragging a solo leaves those without a heat number as they are" do
+    more_solos
+    post drop_solos_url, params: { source: @solo.id, target: @last.id }
+
+    assert_equal [@new, @scratched, @last, @solo], Solo.ordered.where(id: [@solo, @new, @scratched, @last]).to_a
+    assert_equal [7, 0, -6, 5], numbers
+  end
+
+  test "max gap keeps solos on their side of a break" do
+    more_solos
+    dances(:waltz).solo_category.update!(split: '3')
+    later = Solo.ordered.select { |solo| solo.heat.dance_category&.base_category == dances(:waltz).solo_category }.drop(3)
+    # The last to be made goes first
+    @last.update!(order: -1)
+    first = Solo.ordered.select { |solo| solo.heat.dance_category&.base_category == dances(:waltz).solo_category }.first(3)
+
+    post sort_gap_solos_url
+    now = Solo.ordered.select { |solo| solo.heat.dance_category&.base_category == dances(:waltz).solo_category }.first(3)
+    assert_not_empty later
+    assert_equal first.map(&:id).sort, now.map(&:id).sort
+  end
 end

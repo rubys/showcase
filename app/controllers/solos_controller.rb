@@ -366,7 +366,9 @@ class SolosController < ApplicationController
 
     scheduled = slice.select {|solo| solo.heat.number > 0}
     heat_numbers = scheduled.map {|solo| solo.heat.number}.sort
-    new_heat_number = slice.map(&:order).zip(heat_numbers).to_h
+    # One without a number isn't given one, and one that's scratched stays so
+    scheduled_order = slice.zip(new_order).select {|solo, _| solo.heat.number > 0}.map(&:last).sort
+    new_heat_number = scheduled_order.zip(heat_numbers).to_h
 
     Solo.transaction do
       slice.zip(new_order).each do |solo, order|
@@ -494,7 +496,7 @@ class SolosController < ApplicationController
 
     # Group solos by category (e.g., Show 1, Show 2, Show 3) to keep shows separate
     unscheduled = Struct.new(:id, :name).new(0, 'Unscheduled')
-    Solo.all.each do |solo|
+    Solo.ordered.each do |solo|
       next unless solo.heat.category == 'Solo'
       cat = solo.heat.dance_category
       cat = cat ? cat.base_category : unscheduled
@@ -624,11 +626,12 @@ class SolosController < ApplicationController
 
     # Renumber heats to match new solo order
     # Takes an array of solos in their new order and returns a hash mapping
-    # new solo order positions to heat numbers
+    # new solo order positions to heat numbers. One without a number isn't given
+    # one, and one that's scratched stays so.
     def renumber_heats(ordered_solos)
       scheduled = ordered_solos.select {|solo| solo.heat.number > 0}
       heat_numbers = scheduled.map {|solo| solo.heat.number}.sort
-      ordered_solos.map.with_index(1) {|solo, idx| [idx, heat_numbers.shift]}.to_h
+      ordered_solos.map.with_index(1) {|solo, idx| [idx, (heat_numbers.shift if solo.heat.number > 0)]}.to_h
     end
 
     # Only allow a list of trusted parameters through.
