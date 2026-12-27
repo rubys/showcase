@@ -3,7 +3,9 @@
 
   <%= render "form", category: @category %>
 
+  <% if @category.instance_of? Category %>
   <%= link_to 'Remove this category', category_path(@category), class: 'btn-grey',
     data: { turbo_method: :delete, turbo_confirm: 'Are you sure?' } %>  
+  <% end %>
   <%= link_to "Back to agenda", categories_path, class: "ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" %>
 </div>

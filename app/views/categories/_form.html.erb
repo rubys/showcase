@@ -22,7 +22,7 @@ start times for each heat will show up on the heats page.</li>
 <li>Times on agenda items after the first indicate a time that the agenda item will start no earlier than.  Too many heats in previous agenda items may delay the start.</li>
 </ul>
 <li>Each dance can be in only one Closed, Open, and Solo category.  Adding a dance to this category will replace any prior association that dance might have had with any other category.</li>
-<% if category.id %>
+<% if category.id && category.instance_of?(Category) %>
 <li class="text-red-600">Removing a category will remove it from the agenda and make all associated dances
 <span class="font-bold">unassociated with any category</span>.  Doing so will <span class="font-bold">not</span> delete any heats or scores that have been entered for that dance.</li>
 <% end %>
