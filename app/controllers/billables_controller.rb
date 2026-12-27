@@ -229,8 +229,11 @@ class BillablesController < ApplicationController
     end
 
     def update_includes
+      # The form for the size of an option's tables sends only that
+      return unless billable_params.key?(@billable.type == 'Option' ? :packages : :options)
+
       if @billable.type == 'Option'
-        desired_packages = billable_params[:packages] || {}
+        desired_packages = billable_params[:packages]
         current_packages = @billable.option_included_by.map(&:package_id)
         Billable.where(type: ['Student', 'Guest', 'Professional']).each do |package|
           if desired_packages[package.id.to_s].to_i == 1
