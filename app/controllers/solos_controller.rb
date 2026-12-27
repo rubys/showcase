@@ -139,9 +139,12 @@ class SolosController < ApplicationController
     event = Event.current
     form_init(params[:primary], @solo.heat.entry)
 
-    @partner = @solo.heat.entry.partner(@person).id
+    @entry = @solo.heat.entry
+    partner = @entry.partner(@person)
+    @partner = partner.id
+    @instructor = @entry.instructor_id
+    keep_choices(@entry, partner)
 
-    @instructor = @solo.heat.entry.instructor
     @age = @solo.heat.entry.age_id
     @level = @solo.heat.entry.level_id
     @dance = @solo.heat.dance.id
@@ -236,7 +239,14 @@ class SolosController < ApplicationController
     solo[:instructor] ||= formation.first
 
     entry = @solo.heat.entry
+    # An event that doesn't track ages has no age in the form: keep the entry's
+    solo[:age] ||= entry.age_id
     replace = find_or_create_entry(solo)
+
+    # The same two people are billed as they were
+    if replace.new_record? && [replace.lead, replace.follow] == [entry.lead, entry.follow]
+      replace.studio = entry.studio
+    end
 
     if replace != entry
       @solo.heat.entry = replace

@@ -4,8 +4,9 @@ module EntryForm
     @person ||= Person.find(id) if id
     @person ||= Person.nobody if @studio
 
-    if entry and @person&.type != 'Student'
-      if entry.follow.type == "Student"
+    # Nobody can be a student too, but isn't whose form this is
+    if entry and (@person&.type != 'Student' or @person.id == 0)
+      if entry.follow.type == "Student" and entry.follow.id != 0
         @person = entry.follow
       else
         @person = entry.lead
@@ -97,6 +98,24 @@ module EntryForm
 
     # Set instructor if we have an existing entry
     @instructor = entry.instructor_id if entry
+  end
+
+  # Offer what an entry has now, even if it no longer would be offered: the
+  # browser would submit the first of a menu that doesn't have it
+  def keep_choices(entry, partner)
+    unless @avail.values.include?(partner.id)
+      @avail[partner.display_name] = partner.id
+      @instructors[partner.display_name] = partner.id if partner.type == 'Professional'
+    end
+
+    instructor = entry.instructor
+    if instructor && !@instructors.values.include?(instructor.id)
+      @instructors[instructor.display_name] = instructor.id
+    end
+
+    unless @levels.any? { |_name, id| id == entry.level_id }
+      @levels << [entry.level.name, entry.level_id]
+    end
   end
 
   def find_or_create_entry(params)

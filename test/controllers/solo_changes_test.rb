@@ -1,0 +1,101 @@
+require "test_helper"
+
+# Saving a solo, or putting solos in order, may only change what was asked for.
+class SoloChangesTest < ActionDispatch::IntegrationTest
+  setup do
+    @instructor = people(:instructor1)
+    @student = people(:student_one)
+    @entry = Entry.create!(lead: @instructor, follow: @student, age: ages(:one), level: levels(:one))
+    @heat = Heat.create!(number: 5, entry: @entry, dance: dances(:waltz), category: 'Solo')
+    @solo = Solo.create!(heat: @heat, order: 100)
+  end
+
+  def professionals
+    { lead: 'Leader', follow: 'Follower' }.transform_values do |role|
+      Person.create!(name: "Pro, #{role}", type: 'Professional', role: role, studio: @instructor.studio)
+    end
+  end
+
+  # Open the solo's form, and send what a browser would, but for changes.
+  def save_form(solo = @solo, changes = {}, **query)
+    entry = solo.heat.entry
+    person = [entry.lead, entry.follow].find { |dancer| dancer.type == 'Student' } || entry.lead
+    get edit_solo_url(solo, primary: person.id, **query)
+    assert_response :success
+
+    page = Nokogiri::HTML5(response.body)
+    fields = page.css('#solo-form input, #solo-form select, input[form=solo-form]').flat_map do |field|
+      next [] if field['disabled'] || field['name'].blank? || %w[submit button file].include?(field['type'])
+      next [] if %w[checkbox radio].include?(field['type']) && !field['checked']
+      value = field['value']
+      if field.name == 'select'
+        option = field.at('option[selected]') || field.at('option') or next []
+        value = option['value']
+      end
+      [[field['name'], value.to_s]]
+    end.to_h
+
+    post page.at('#solo-form')['action'], params: fields.merge(changes)
+    assert_response 302
+    solo.reload
+  end
+
+  test "saving a form unchanged keeps the instructor of two students" do
+    first = Person.create!(name: 'Aardvark, Al', type: 'Professional', role: 'Both', studio: @student.studio)
+    assert_operator first.display_name, :<, @instructor.display_name
+    leader = Person.create!(name: 'Leader, Lee', type: 'Student', role: 'Leader', studio: @student.studio, level: levels(:one), age: ages(:one))
+    entry = Entry.create!(lead: leader, follow: @student, instructor: @instructor, age: ages(:one), level: levels(:one))
+    @heat.update!(entry: entry)
+
+    assert_equal entry, save_form.heat.entry
+  end
+
+  test "saving a form unchanged keeps a partner from a studio that isn't paired" do
+    away = Studio.create!(name: 'Far Away', tables: 0)
+    other = Person.create!(name: 'Away, Ann', type: 'Professional', role: 'Follower', studio: away)
+    leader = Person.create!(name: 'Leader, Lee', type: 'Student', role: 'Leader', studio: @student.studio, level: levels(:one), age: ages(:one))
+    entry = Entry.create!(lead: leader, follow: other, age: ages(:one), level: levels(:one))
+    @heat.update!(entry: entry)
+
+    assert_equal entry, save_form.heat.entry
+  end
+
+  test "saving a form unchanged keeps the level of two professionals" do
+    Event.current.update!(pro_heats: true)
+    entry = Entry.create!(**professionals, age: ages(:one), level: levels(:one))
+    @heat.update!(entry: entry)
+
+    assert_equal entry, save_form.heat.entry
+  end
+
+  test "saving a form unchanged keeps a level that isn't offered for solos" do
+    first, last = Level.order(:id).to_a.values_at(0, -1)
+    Event.current.update!(solo_level: last)
+    @entry.update!(level: first)
+
+    assert_equal @entry, save_form.heat.entry
+  end
+
+  test "saving a form unchanged keeps the age when ages aren't tracked" do
+    Event.current.update!(track_ages: false)
+    entry = Entry.create!(lead: @instructor, follow: @student, age: ages(:two), level: levels(:one))
+    @heat.update!(entry: entry)
+
+    assert_equal entry, save_form.heat.entry
+  end
+
+  test "saving a form opened for nobody in particular keeps the student" do
+    Person.nobody.update_columns(type: 'Student')
+    get edit_solo_url(@solo)
+
+    assert_select "#solo_primary[value='#{@student.id}']"
+    assert_select "#solo_partner option[selected][value='#{@instructor.id}']"
+  end
+
+  test "changing the level keeps who is billed" do
+    @entry.update!(studio: studios(:two))
+    save_form(@solo, { 'solo[level]' => levels(:two).id })
+
+    assert_equal [levels(:two), studios(:two)], [@solo.heat.entry.level, @solo.heat.entry.studio]
+  end
+end
