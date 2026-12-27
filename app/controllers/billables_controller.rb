@@ -202,23 +202,29 @@ class BillablesController < ApplicationController
       @billable ||= Billable.new
 
       # Determine type from existing billable or params
-      @type ||= if @billable.persisted?
+      @type ||= if @billable.type
         @billable.type == "Option" ? 'option' : 'package'
       else
         params[:type]
       end
 
       if @type == 'package'
-        current_options = @billable.package_includes.map(&:option_id)
+        current_options = chosen(:options) || @billable.package_includes.map(&:option_id)
         @options = Billable.where(type: 'Option').ordered.
           map {|option| [option, current_options.include?(option.id)]}
       else
-        current_packages = @billable.option_included_by.map(&:package_id)
+        current_packages = chosen(:packages) || @billable.option_included_by.map(&:package_id)
         @packages = (Billable.where(type: 'Student').ordered +
           Billable.where(type: 'Guest').ordered +
           Billable.where(type: 'Professional').ordered).
           map {|package| [package, current_packages.include?(package.id)]}
       end
+    end
+
+    # The ids of what was checked in a form that couldn't be saved.
+    def chosen(what)
+      return unless params[:billable]&.key?(what)
+      billable_params[what].to_h.filter_map { |id, checked| id.to_i if checked == '1' }
     end
 
     # Only allow a list of trusted parameters through.
