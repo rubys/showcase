@@ -1,4 +1,6 @@
 <div class="mx-auto" id="dances">
+  <%# The counts for a dance include those of its hidden copies %>
+  <% shown = @dances.select { |dance| dance.order >= 0 } %>
   <% if notice.present? %>
     <p class="py-2 px-3 bg-green-50 mb-5 text-green-500 font-medium rounded-lg inline-block" id="notice"><%= notice %></p>
   <% end %>
@@ -60,14 +62,14 @@ using the Arrange button at the bottom of this page.</li>
     <tr>
       <th colspan="2" class="border-t-2 border-gray-200 row text-center font-bold">total</th>
       <td class="border-t-2 border-gray-200 row text-right">
-        <%= @dances.map {|dance| dance.heat_length ? 0 : @entries[dance.id] || 0}.sum %>
+        <%= shown.map {|dance| dance.heat_length ? 0 : @entries[dance.id] || 0}.sum %>
       </td>
       <td class="border-t-2 border-gray-200 row text-right">
-        <%= @dances.map {|dance| dance.heat_length ? 0 : @heats[dance.id] || 0}.sum %>
+        <%= shown.map {|dance| dance.heat_length ? 0 : @heats[dance.id] || 0}.sum %>
       </td>
       <% unless @songs.empty? %>
       <td class="border-t-2 border-gray-200 row text-right">
-        <%= @songs.values.sum %>
+        <%= shown.map { |dance| dance.heat_length ? 0 : @songs[dance.id] || 0 }.sum %>
       </td>
       <% end %>
     </tr>
@@ -103,10 +105,10 @@ using the Arrange button at the bottom of this page.</li>
     <tr>
       <th colspan="2" class="border-t-2 border-gray-200 row text-center font-bold">total</th>
       <td class="border-t-2 border-gray-200 row text-right">
-        <%= @dances.map {|dance| dance.heat_length ? @entries[dance.id] || 0 : 0}.sum %>
+        <%= shown.map {|dance| dance.heat_length ? @entries[dance.id] || 0 : 0}.sum %>
       </td>
       <td class="border-t-2 border-gray-200 row text-right">
-        <%= @dances.map {|dance| dance.heat_length ? @heats[dance.id] || 0 : 0}.sum %>
+        <%= shown.map {|dance| dance.heat_length ? @heats[dance.id] || 0 : 0}.sum %>
       </td>
     </tr>
     </tbody>
