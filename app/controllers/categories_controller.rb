@@ -320,6 +320,8 @@ class CategoriesController < ApplicationController
     end
 
     def update_dances(include, pro)
+      return unless @category.instance_of? Category
+
       @total = 0
 
       categories = [
