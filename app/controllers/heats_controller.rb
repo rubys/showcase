@@ -740,11 +740,9 @@ class HeatsController < ApplicationController
       return unless Event.current.assign_judges?
       return unless Score.where(value: nil, good: nil, bad: nil, comments: nil).any?
 
-      # find heats that have not been assigned to a judge
-      scored = Score.joins(:heat).distinct.where.not(heats: {number: ...0}).pluck(:number)
-      heats = Heat.where.not(number: scored).where.not(number: ...0).
-        where.not(id: Score.distinct.pluck(:heat_id)).
-        where.not(category: "Solo").all
+      # find heats that have not been assigned to a judge, whether or not others at the same time have been
+      heats = Heat.where(number: 0.1..).where.not(id: Score.where.not(heat_id: nil).select(:heat_id)).
+        where.not(category: "Solo").order(:number, :id)
 
       return if heats.empty?
 
@@ -756,8 +754,8 @@ class HeatsController < ApplicationController
       retry_transaction do
         heats.each do |heat|
           # select judge with fewest couples in this heat
-          judge_id = include.merge(Score.includes(:heat).where(judge_id: include).
-            where(heat: {number: heat.number.to_f}).group(:judge_id).count).
+          judge_id = include.merge(Score.joins(:heat).where(judge_id: include.keys).
+            where(heats: {number: heat.number.to_f}).group(:judge_id).count).
             invert.sort.first.last
 
           next unless judge_id

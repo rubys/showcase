@@ -226,4 +226,20 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     get link
     assert_select "##{link.split('#').last} #heat_#{scratched.id}"
   end
+
+  test "gives a couple that's scheduled late to the judge with the fewest in their heat" do
+    @event.update!(assign_judges: 1, locked: true)
+    Person.where(type: 'Judge').where.not(id: Score.select(:judge_id)).each(&:destroy)
+    one, two = %w[One Two].map { |name| Person.create!(name: "#{name}, Judge", studio: studios(:one), type: 'Judge') }
+    Judge.where.not(person: [one, two]).update_all(present: false)
+    Person.where(type: 'Judge').where.not(id: [one, two]).each { |judge| Judge.find_or_create_by!(person: judge).update!(present: false) }
+    [one, one, one, two].each_with_index { |judge, i| Score.create!(heat: heat("Couple#{i}", 1), judge: judge) }
+    late, later = heat('Late', 0), heat('Later', 0)
+    apart = heat('Apart', 0, dance: Dance.create!(name: 'Unique Waltz', order: 960))
+
+    post schedule_heats_url
+    assert_equal [1, 1, 0], numbers(late, later, apart)
+    assert_equal [two.id, two.id], Score.where(heat: [late, later]).pluck(:judge_id)
+    assert_empty Score.where(heat: apart)
+  end
 end
