@@ -23,7 +23,7 @@
     <% else %>
     <tr class="group">
     <% end %>
-      <td class="row"><%= link_to heat.number.abs, heats_path(anchor: "heat-#{heat.number}")  %></td>
+      <td class="row"><%= link_to heat.number.abs, heats_path(heat: heat.number.abs, anchor: "heat-#{heat.number.abs}")  %></td>
       <td class="row"><%= heat.category %></td>
       <% if heat.category == 'Solo' and heat.solo.combo_dance %>
       <td class="row"><%= heat.dance.name %> / <%= heat.solo.combo_dance.name %></td>

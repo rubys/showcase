@@ -169,8 +169,8 @@ class CategoriesController < ApplicationController
     if params[:id]
       set_category
       @category.update(locked: !@category.locked)
-      anchor = "cat-#{@category.name.downcase.gsub(' ', '-')}"
-      redirect_to heats_url(anchor: anchor),
+      slug = helpers.section_slug(@category.name)
+      redirect_to heats_url(cat: slug, anchor: "cat-#{slug}"),
         notice: "Category #{@category.name} #{@category.locked ? '' : 'un'}locked."
     else
       event = Event.current

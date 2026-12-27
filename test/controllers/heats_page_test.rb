@@ -208,4 +208,22 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     post schedule_heats_url
     assert_equal 1, Heat.find(late.id).number
   end
+
+  test "goes back to where it was on the agenda" do
+    first = heat('First', 1)
+    scratched = heat('Gone', -2)
+    get heats_url(cat: 'moves-more')
+    back = css_select("#heat_#{first.id} input[name=return_to]").first['value']
+    get back
+    assert_select "#heat_#{first.id}"
+
+    post toggle_lock_category_url(@category)
+    follow_redirect!
+    assert_select '#cat-moves-more'
+
+    get person_url(scratched.entry.follow)
+    link = css_select('a').map { |a| a['href'] }.find { |href| href.include?('#heat-') }
+    get link
+    assert_select "##{link.split('#').last} #heat_#{scratched.id}"
+  end
 end

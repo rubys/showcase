@@ -83,8 +83,13 @@ class HeatsController < ApplicationController
 
     # Handle category filtering for pagination
     @selected_category = params[:cat]
+    if params[:heat]
+      number = params[:heat].to_f.abs
+      key = @agenda.keys.find {|name| @agenda[name].any? {|heat, _rooms| heat == number}}
+      @selected_category = helpers.section_slug(key) if key
+    end
     if @selected_category
-      key = @agenda.keys.find { |k| k.downcase.gsub(/[^\w]+/, '-') == @selected_category }
+      key = @agenda.keys.find { |k| helpers.section_slug(k) == @selected_category }
       @filtered_agenda = @agenda.slice(key) if key
     end
   end

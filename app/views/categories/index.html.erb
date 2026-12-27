@@ -58,7 +58,7 @@ another heat is still possible, even when the agenda is locked.</li>
     <% heat_count += unique_unscheduled %>
     <tbody>
     <tr>
-      <td class="row text-red-600"><%= link_to 'Unscheduled', heats_path(anchor: 'cat-unscheduled') %></td>
+      <td class="row text-red-600"><%= link_to 'Unscheduled', heats_path(cat: 'unscheduled', anchor: 'cat-unscheduled') %></td>
       <td class="row text-right"><%= count %></td>
       <td class="row text-right"><%= unique_unscheduled %></td>
     </tr>
@@ -98,7 +98,7 @@ another heat is still possible, even when the agenda is locked.</li>
     <% heat_count += unique_uncategorized %>
     <tbody>
     <tr>
-      <td class="row text-red-600"><%= link_to 'Uncategorized', heats_path(anchor: 'cat-uncategorized'), data: { turbo: false } %></td>
+      <td class="row text-red-600"><%= link_to 'Uncategorized', heats_path(cat: 'uncategorized', anchor: 'cat-uncategorized'), data: { turbo: false } %></td>
       <td class="row text-right"><%= count %></td>
       <td class="row text-right"><%= unique_uncategorized %></td>
     </tr>
