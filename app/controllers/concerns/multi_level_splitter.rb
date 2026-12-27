@@ -85,6 +85,7 @@ module MultiLevelSplitter
         order: next_negative_order,
         heat_length: original_dance.heat_length,
         semi_finals: original_dance.semi_finals,
+        cost_override: original_dance.cost_override,
         open_category_id: original_dance.open_category_id,
         closed_category_id: original_dance.closed_category_id,
         solo_category_id: original_dance.solo_category_id,
@@ -99,7 +100,7 @@ module MultiLevelSplitter
     # Copy multi_children from one dance to another
     def copy_multi_children(from_dance, to_dance)
       from_dance.multi_children.each do |child|
-        Multi.create!(parent_id: to_dance.id, dance_id: child.dance_id)
+        Multi.create!(parent_id: to_dance.id, dance_id: child.dance_id, slot: child.slot)
       end
     end
 

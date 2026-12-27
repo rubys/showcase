@@ -45,9 +45,17 @@ class MultisController < ApplicationController
 
   # PATCH/PUT /multis/1 or /multis/1.json
   def update
+    splits = splits_of(@dance)
+
     respond_to do |format|
       if @dance.update(dance_params.except(:multi))
+        changed = @dance.saved_changes.slice(*%w[name heat_length multi_category_id cost_override]).transform_values(&:last)
+        splits.each { |split| split.update!(changed) }
+
+        dances = @dance.multi_children.map { |multi| [multi.dance_id, multi.slot] }.sort
         update_multis dance_params[:multi]
+        children = @dance.multi_children.reload.map { |multi| [multi.dance_id, multi.slot] }.sort
+        copy_multis children, splits if children != dances
 
         # Sync semi_finals flag to split dances (dances with same name and negative order)
         if dance_params[:semi_finals].present?
@@ -66,6 +74,8 @@ class MultisController < ApplicationController
 
   # DELETE /multis/1 or /multis/1.json
   def destroy
+    # A split without its multi-dance isn't listed anywhere, but its heats would still be scheduled
+    splits_of(@dance).each(&:destroy)
     @dance.destroy
 
     respond_to do |format|
@@ -101,6 +111,19 @@ class MultisController < ApplicationController
     def dance_params
       params.expect(dance: [:name,
         :heat_length, :multi_category_id, :dances, :cost_override, :semi_finals, { multi: {} }])
+    end
+
+    # The hidden dances of a competition that's split
+    def splits_of(dance)
+      return [] if dance.order < 0
+      Dance.where(name: dance.name, order: ...0).where.not(heat_length: nil).to_a
+    end
+
+    def copy_multis children, splits
+      splits.each do |split|
+        split.multi_children.destroy_all
+        children.each { |dance_id, slot| Multi.create! parent: split, dance_id: dance_id, slot: slot }
+      end
     end
 
     def update_multis dances
