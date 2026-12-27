@@ -392,9 +392,9 @@ class EntriesController < ApplicationController
   end
 
   def reset_ages
-    people_count = Person.where.not(age_id: 1).update(age_id: 1).count
+    people_count = Person.where.not(age_id: 1).update_all(age_id: 1, updated_at: Time.current)
 
-    entry_count = Entry.where.not(age_id: 1).update(age_id: 1).count
+    entry_count = Entry.where.not(age_id: 1).update_all(age_id: 1, updated_at: Time.current)
     groups = Entry.all.group_by {|entry| [entry.level_id, entry.lead_id, entry.follow_id, entry.instructor_id]}
     groups.each do |group, entries|
       next if entries.length < 2
