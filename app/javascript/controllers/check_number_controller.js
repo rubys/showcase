@@ -34,6 +34,8 @@ export default class extends Controller {
     });
 
     checkbox.addEventListener("keydown", event => {
+      // Only a digit starts a count: Tab moves on, and Space changes the box
+      if (!/^[0-9]$/.test(event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
       let input = this.createInput(checkbox);
       input.value = event.key;
       checkbox.replaceWith(input);
