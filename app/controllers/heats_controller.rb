@@ -260,6 +260,9 @@ class HeatsController < ApplicationController
           # the order of the solos in these categories follows the agenda
           heats.select(&:solo).map(&:base_dance_category).uniq.each {|category| order_solos(category)}
         end
+
+        # (Updating them all at once doesn't tell the counter.)
+        source&.broadcast_counter_update_if_locked
       end
 
     else

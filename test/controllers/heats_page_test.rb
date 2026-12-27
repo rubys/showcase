@@ -242,4 +242,11 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     assert_equal [two.id, two.id], Score.where(heat: [late, later]).pluck(:judge_id)
     assert_empty Score.where(heat: apart)
   end
+
+  test "tells the counter when heats are moved" do
+    @event.update!(locked: true)
+    [heat('First', 1), heat('Second', 2)]
+    Score.create!(heat: Heat.find_by(number: 1), judge: people(:Judy), value: '1')
+    assert_enqueued_with(job: TurboCable::BroadcastJob) { drop '-2', '-1' }
+  end
 end
