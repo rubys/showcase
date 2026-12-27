@@ -40,17 +40,27 @@ class Category < ApplicationRecord
     self
   end
 
+  # A category of routines has its own copies of dances, which go when it does.  Their heats don't:
+  # those go back to the dances they're copies of.
   def delete_owned_dances
     return unless routines? and Event.current.agenda_based_entries?
-    open_dances.where(order: ...0).destroy_all
-    closed_dances.where(order: ...0).destroy_all
-    solo_dances.where(order: ...0).destroy_all
-    routine_dances.where(order: ...0).destroy_all
-    multi_dances.where(order: ...0).destroy_all
-    pro_open_dances.where(order: ...0).destroy_all
-    pro_closed_dances.where(order: ...0).destroy_all
-    pro_solo_dances.where(order: ...0).destroy_all
-    pro_multi_dances.where(order: ...0).destroy_all
+
+    copies = [open_dances, closed_dances, solo_dances, multi_dances,
+      pro_open_dances, pro_closed_dances, pro_solo_dances, pro_multi_dances].
+      flat_map {|dances| dances.where(order: ...0, heat_length: nil).to_a}.uniq
+
+    copies.each do |copy|
+      dance = Dance.find_by(name: copy.name, order: 0...)
+
+      if dance
+        copy.heats.update_all(dance_id: dance.id)
+        Solo.where(combo_dance_id: copy.id).update_all(combo_dance_id: dance.id)
+      elsif copy.heats.any?
+        next
+      end
+
+      copy.reload.destroy!
+    end
   end
 
   def heats
