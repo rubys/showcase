@@ -156,4 +156,18 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "turbo-stream[target=#{section}]"
   end
+
+  test "shows the same about each couple after moving a heat" do
+    @event.update!(locked: true, backnums: true, track_ages: true, column_order: 0)
+    multi = Dance.create!(name: 'Moves All Around', order: 953, heat_length: 2, multi_category: @category)
+    2.times { |i| Multi.create!(parent: multi, dance: @dance, slot: i + 1) }
+    heats = [heat('First', 1), heat('Second', 2), heat('Third', 3, dance: multi, category: 'Multi')]
+
+    drop heats.first.id, '-2'
+    moved = Nokogiri::HTML5.fragment(css_select('turbo-stream template').first.inner_html).css('table').map { |table| table.text.squish }
+    get heats_url(cat: 'moves-more')
+    shown = css_select('#cat-moves-more table').map { |table| table.text.squish }
+    assert_equal 2, shown.length
+    assert_equal shown, moved
+  end
 end

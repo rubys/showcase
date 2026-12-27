@@ -35,21 +35,8 @@ class HeatsController < ApplicationController
       map {|size, entries| [size, entries.map(&:first)]}.
       sort
 
-    event = Event.current
-    @backnums = event.backnums
-    @ballrooms = event.ballrooms
-    @track_ages = event.track_ages
-    @column_order = event.column_order
-    @locked = event.locked?
-    @combine_open_and_closed = event.heat_range_cat == 1
-
-    if @backnums
-      if Entry.includes(:heats).where.not(heats: {category: 'Solo'}).empty?
-        if Person.where.not(back: nil).empty?
-          @backnums = false
-        end
-      end
-    end
+    @ballrooms = Event.current.ballrooms
+    choose_columns
 
     @undoable = !@locked && undoable
     @renumber = !@locked && renumber_needed
@@ -666,6 +653,24 @@ class HeatsController < ApplicationController
       params.require(:heat).permit(:number, :category, :dance_id, :ballroom)
     end
 
+    # What to show about each couple
+    def choose_columns
+      event = Event.current
+      @backnums = event.backnums
+      @track_ages = event.track_ages
+      @column_order = event.column_order
+      @locked = event.locked?
+      @combine_open_and_closed = event.heat_range_cat == 1
+
+      if @backnums
+        if Entry.includes(:heats).where.not(heats: {category: 'Solo'}).empty?
+          if Person.where.not(back: nil).empty?
+            @backnums = false
+          end
+        end
+      end
+    end
+
     # Send the section of the agenda that a heat was moved in, which is the one
     # that says so: the page has only that one.
     def show_moved(heat)
@@ -680,7 +685,7 @@ class HeatsController < ApplicationController
           name ||= @agenda.keys.find {|key| @agenda[key].any? {|heats| heats.first == number}}
           target = params[:id].presence || (name && "cat-#{helpers.section_slug(name)}")
 
-          @locked = Event.current.locked?
+          choose_columns
           @renumber = !@locked && renumber_needed
           @undoable = !@locked && undoable
           @has_scratched = !@locked && Heat.where(number: ...0).any?

@@ -42,8 +42,8 @@
   <div class="min-w-full">
     <% last_number = nil %>
     <% heats.each do |number, ballrooms| %>
-    <% # Skip duplicate heat numbers (for multi-heats) in heats index view only %>
-    <% if controller_name == 'heats' && action_name == 'index' && last_number == number %>
+    <% # A multi-dance is on the agenda once for each of its dances %>
+    <% if last_number == number %>
       <% next %>
     <% end %>
     <% last_number = number %>
