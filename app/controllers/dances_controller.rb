@@ -73,7 +73,7 @@ class DancesController < ApplicationController
   # PATCH/PUT /dances/1 or /dances/1.json
   def update
     respond_to do |format|
-      if @dance.update(dance_params)
+      if update_with_copies
         format.html { redirect_to dances_url, notice: "#{@dance.name} was successfully updated." }
         format.json { render :show, status: :ok, location: @dance }
       else
@@ -142,7 +142,10 @@ class DancesController < ApplicationController
 
   # DELETE /dances/1 or /dances/1.json
   def destroy
-    @dance.destroy
+    Dance.transaction do
+      hidden_copies(@dance).each(&:destroy!)
+      @dance.destroy!
+    end
 
     respond_to do |format|
       format.html { redirect_to dances_url, status: 303, notice: "#{@dance.name} was successfully removed." }
@@ -287,6 +290,25 @@ class DancesController < ApplicationController
     # Use callbacks to share common setup or constraints between actions.
     def set_dance
       @dance = Dance.find(params[:id])
+    end
+
+    # A dance has hidden copies when it's also in a category of routines, or one for professionals. They're
+    # found by its name. (Those of a multi-dance are its splits.)
+    def hidden_copies(dance)
+      return [] if dance.order < 0 || dance.heat_length
+      Dance.where(name: dance.name, order: ...0, heat_length: nil).to_a
+    end
+
+    # Copies have their own categories, but not their own name, price or limit
+    def update_with_copies
+      Dance.transaction do
+        copies = hidden_copies(@dance)
+        next false unless @dance.update(dance_params)
+
+        changed = @dance.saved_changes.slice(*%w[name cost_override limit]).transform_values(&:last)
+        copies.each { |copy| copy.update!(changed) } if changed.any?
+        true
+      end
     end
 
     # Only allow a list of trusted parameters through.
