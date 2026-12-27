@@ -55,10 +55,10 @@
     <label>Invoice Pro-Am Couples To:</label>
     <div class="mt-2">
       <%= form.radio_button :proam_studio_invoice, 'A', class: 'mr-2' %>
-      <%= form.label :proam_studio_invoice_A, 'Amateur Studio', class: 'mr-6' %>
+      <%= form.label :proam_studio_invoice, 'Amateur Studio', value: 'A', class: 'mr-6' %>
 
       <%= form.radio_button :proam_studio_invoice, 'P', class: 'mr-2' %>
-      <%= form.label :proam_studio_invoice_P, 'Professional Studio' %>
+      <%= form.label :proam_studio_invoice, 'Professional Studio', value: 'P' %>
     </div>
   </div>
 
