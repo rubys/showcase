@@ -117,7 +117,7 @@ class DancesController < ApplicationController
   end
 
   def form
-    @dances = Dance.where(heat_length: nil).ordered.all
+    @dances = Dance.where(heat_length: nil, order: 0..).ordered.all
     @columns = Dance.maximum(:col) || 4
   end
 
