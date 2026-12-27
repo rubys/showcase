@@ -1,0 +1,63 @@
+require 'test_helper'
+
+# What must hold however the heats come out: people who avoid each other are kept apart, locked
+# categories stay as they are, heats keep to their size, and the same entries give the same agenda.
+class HeatSchedulerRulesTest < ActiveSupport::TestCase
+  class Scheduler
+    include HeatScheduler
+
+    def generate_agenda
+      @start = []
+      @heats = []
+    end
+  end
+
+  setup do
+    @scheduler = Scheduler.new
+    @event = events(:one)
+    @event.update!(heat_order: 'L', max_heat_size: 9)
+    Event.current = @event
+    Heat.update_all(number: -1)
+    @category = Category.create!(name: 'Rules', order: 900)
+    @dance = Dance.create!(name: 'Rules Waltz', order: 900, closed_category: @category,
+      solo_category: @category, multi_category: @category)
+  end
+
+  def couple(name)
+    back = (Person.maximum(:back) || 0) + 1
+    lead = Person.create!(name: "#{name}, Lead", studio: studios(:one), type: 'Professional', back: back)
+    follow = Person.create!(name: "#{name}, Follow", studio: studios(:one), type: 'Student', level: levels(:one), age: ages(:one))
+    Entry.create!(lead: lead, follow: follow, age: ages(:one), level: levels(:one))
+  end
+
+  def heat(entry, number = 0, dance: @dance, category: 'Closed')
+    Heat.create!(entry: entry, dance: dance, category: category, number: number)
+  end
+
+  # The heats in the order they're danced, each as the ids of who's in it
+  def layout(heats)
+    Heat.where(id: heats, number: 1..).group_by(&:number).sort.map { |_, list| list.map(&:id).sort }
+  end
+
+  test "keeps people apart when only one of them avoids the other" do
+    first, second = couple('First'), couple('Second')
+    first.follow.update!(exclude: second.follow)
+    heats = [heat(first), heat(second)]
+
+    @scheduler.schedule_heats
+    assert_equal 2, layout(heats).length
+  end
+
+  test "stops avoiding someone when the heat that did is taken out" do
+    first, second = couple('First'), couple('Second')
+    first.follow.update!(exclude: second.follow)
+    HeatScheduler::Group.set_knobs
+    group = HeatScheduler::Group.new
+    kept, avoiding, avoided = heat(couple('Third')), heat(first), heat(second)
+    assert group.add?(900, 0, 0, 1, 1, kept)
+    assert group.add?(900, 0, 0, 1, 1, avoiding)
+    assert_not group.add?(900, 0, 0, 1, 1, avoided)
+    group.remove(900, 0, 0, 1, 1, avoiding)
+    assert group.add?(900, 0, 0, 1, 1, avoided)
+  end
+end

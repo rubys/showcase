@@ -1088,6 +1088,7 @@ module HeatScheduler
     def add?(dance, dcat, availability, level, age, heat)
       if @group.length == 0
         @participants = Set.new
+        @avoided = Set.new
         @members = {}
 
         @max_dcat = @min_dcat = dcat
@@ -1106,6 +1107,8 @@ module HeatScheduler
       return if heat.follow.id != 0 && @participants.include?(heat.follow)
       return if heat.lead.exclude_id and @participants.include? heat.lead.exclude
       return if heat.follow.exclude_id and @participants.include? heat.follow.exclude
+      # Only one of the two may say to avoid the other
+      return if @avoided.include?(heat.lead.id) || @avoided.include?(heat.follow.id)
 
       formations = heat.solo&.formations&.map(&:person)
       return if formations and @participants.any? {|participant| formations.include? participant}
@@ -1126,6 +1129,7 @@ module HeatScheduler
       people = [heat.lead, heat.follow]
       people += formations if formations
       @participants += people
+      @avoided.merge(people.filter_map(&:exclude_id))
 
       # remember what this heat contributed so remove can undo it exactly
       @members[heat] = [dcat, level, age, people]
@@ -1153,10 +1157,12 @@ module HeatScheduler
 
       if @members.empty?
         @participants = Set.new
+        @avoided = Set.new
         return
       end
 
       @participants = Set.new(@members.values.flat_map(&:last))
+      @avoided = Set.new(@participants.filter_map(&:exclude_id))
 
       @min_dcat, @max_dcat = @members.values.map {|member| member[0]}.minmax
       @min_level, @max_level = @members.values.map {|member| member[1]}.minmax
