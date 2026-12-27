@@ -182,7 +182,7 @@ class BillablesController < ApplicationController
 
   def update_age_costs
     costs = params.permit({age: [:age_id, :heat_cost, :solo_cost, :multi_cost]}).to_h['age'].
-      select {|age_id, cost| !cost[:heat_cost].blank? || !cost[:solor_cost].blank? || !cost[:multi_cost].blank?}
+      select {|age_id, cost| !cost[:heat_cost].blank? || !cost[:solo_cost].blank? || !cost[:multi_cost].blank?}
 
     AgeCost.where.not(age_id: costs.values.map {|cost| cost[:age_id].to_i}).destroy_all
     costs.values.each do |cost|
