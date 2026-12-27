@@ -193,11 +193,15 @@ module HeatScheduler
       heats = combined.sort_by do |tuple|
         # For sorting, use the tuple values themselves, not the final object
         # tuple format: [dance_order, category, availability, level_id, age_id, heat_or_block]
+        # Ties go by the id of the heat, or a block's first, so the result is always the same
+        last = tuple.last
+        id = last.is_a?(Block) ? last.heats.first.id : last.id
+
         if event.heat_range_cat == 0
           # Reverse first two elements for category=0
-          tuple[0..1].reverse + tuple[2..4]
+          tuple[0..1].reverse + tuple[2..4] + [id]
         else
-          tuple[0..4]
+          tuple[0..4] + [id]
         end
       end
     end
@@ -301,8 +305,9 @@ module HeatScheduler
         pending.each do |index|
           entry = heats[index]
 
-          target = subgroups.
-            sort_by {|candidate| [candidate.added_dances(entry.last), -candidate.size]}.
+          target = subgroups.each_with_index.
+            sort_by {|candidate, position| [candidate.added_dances(entry.last), -candidate.size, position]}.
+            map(&:first).
             find {|candidate| candidate.add? *entry}
 
           unless target
@@ -627,7 +632,7 @@ module HeatScheduler
       end
 
       groups +=
-        solos[cat].sort_by {|group| group.first.solo.order} +
+        solos[cat].sort_by {|group| [group.first.solo.order, group.first.id]} +
         multis[cat]
 
       # Put a locked category back the way it was before it's split into parts,
@@ -1387,7 +1392,8 @@ module HeatScheduler
         includes(:dance, entry: [:lead, :follow]).
         where(entry: {lead: person}).
         or(Heat.where(entry: {follow: person})).
-        or(Heat.where(id: Formation.joins(:solo).where(person: person, on_floor: true).pluck(:heat_id)))
+        or(Heat.where(id: Formation.joins(:solo).where(person: person, on_floor: true).pluck(:heat_id))).
+        order(:id)
 
       heats.each do |heat|
         if ok.include? heat.number.to_f
@@ -1407,7 +1413,7 @@ module HeatScheduler
       numbers = available - pinned - [heat.number.to_f]
       
       # Find all potential alternates with availability scoring
-      candidates = Heat.where(category: heat.category, dance_id: heat.dance_id, number: numbers).distinct.pluck(:number)
+      candidates = Heat.where(category: heat.category, dance_id: heat.dance_id, number: numbers).order(:id).pluck(:number).uniq
       
       if candidates.any?
         # Score each candidate by how many availability conflicts it would resolve/create
@@ -1497,7 +1503,7 @@ module HeatScheduler
     problematic_heats = []
     
     # Add unscheduled heats (heat 0)
-    Heat.where(number: 0).each do |heat|
+    Heat.where(number: 0).order(:id).each do |heat|
       if involves_availability_constrained_person?(heat, people)
         problematic_heats << heat
       end
@@ -1513,7 +1519,7 @@ module HeatScheduler
       formation_heats = Heat.joins(solo: :formations).
         where(formations: { person_id: person.id, on_floor: true }, heats: { number: (0.1..Float::INFINITY) })
       
-      (heats + formation_heats).uniq.each do |heat|
+      (heats + formation_heats).uniq.sort_by(&:id).each do |heat|
         unless eligible.include?(heat.number.to_f)
           problematic_heats << heat unless problematic_heats.include?(heat)
         end

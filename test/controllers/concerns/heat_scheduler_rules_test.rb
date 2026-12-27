@@ -102,4 +102,21 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     @scheduler.rescue_single_heat(moved, [late.lead], times)
     assert_equal 1, moved.reload.number
   end
+
+  test "schedules solos with the same order by when they were entered" do
+    heats = 30.times.map { |i| heat(couple("Couple #{i}"), category: 'Solo') }
+    heats.each_with_index { |heat, i| Solo.new(heat: heat, order: i % 2).save!(validate: false) } # some events have such
+
+    @scheduler.schedule_heats
+    evens, odds = heats.partition { |heat| heat.solo.order == 0 }
+    assert_equal (evens + odds).map { |heat| [heat.id] }, layout(heats)
+  end
+
+  test "schedules blocks that are alike by when they were entered" do
+    @event.update!(heat_order: 'B', max_heat_size: 1)
+    heats = 12.times.map { |i| heat(couple("Couple #{i}")) }
+
+    @scheduler.schedule_heats
+    assert_equal heats.map { |heat| [heat.id] }, layout(heats)
+  end
 end
