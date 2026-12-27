@@ -86,4 +86,20 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     @scheduler.schedule_heats
     assert_equal 1, layout(heats).length
   end
+
+  test "moves a heat to where someone is available only if the category has room" do
+    @category.update!(max_heat_size: 2)
+    full = [heat(couple('First'), 1), heat(couple('Second'), 1)]
+    late = couple('Late')
+    late.lead.update!(available: '<2026-01-01T12:00')
+    moved = heat(late, 3)
+    times = [[1.0, Time.parse('2026-01-01T11:00')], [2.0, Time.parse('2026-01-01T11:02')], [3.0, Time.parse('2026-01-01T13:00')]]
+
+    @scheduler.rescue_single_heat(moved, [late.lead], times)
+    assert_equal 3, moved.reload.number
+
+    full.last.update!(number: 2)
+    @scheduler.rescue_single_heat(moved, [late.lead], times)
+    assert_equal 1, moved.reload.number
+  end
 end

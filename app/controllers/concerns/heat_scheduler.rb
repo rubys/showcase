@@ -1547,7 +1547,9 @@ module HeatScheduler
     end
     
     return if available_heats.empty?
-    
+
+    max_size = heat.base_dance_category&.max_heat_size || Event.current.max_heat_size || 9999
+
     # Find candidate destination heats in available time windows
     candidates = Heat.where(
       category: heat.category,
@@ -1561,8 +1563,6 @@ module HeatScheduler
     candidates.each do |candidate_heat|
       # Check if this heat has room and no participant conflicts
       current_size = Heat.where(number: candidate_heat.number).count
-      max_size = Event.current.max_heat_size || 9999
-      
       next if current_size >= max_size
       
       # Check for participant conflicts in the destination heat
