@@ -26,7 +26,7 @@ class MultisController < ApplicationController
 
   # POST /multi/categories/:category or /multi/categories/:category.json
   def create
-    @dance = Dance.new(dance_params.except(:multi, :semi_finals))
+    @dance = Dance.new(dance_params.except(:multi))
 
     @dance.order = (Dance.maximum(:order) || 0) + 1
 
