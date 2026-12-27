@@ -66,6 +66,7 @@ class MultisController < ApplicationController
         format.json { render :show, status: :ok, location: @multi }
       else
         setup_form
+        @url = multi_path(@dance)
         format.html { render :edit, status: :unprocessable_content }
         format.json { render json: @multi.errors, status: :unprocessable_content }
       end
@@ -95,7 +96,8 @@ class MultisController < ApplicationController
       @dance.heat_length ||= 3
 
       @dances = Dance.ordered.where(heat_length: nil, order: 0..)
-      @multi = {}
+      # What was chosen, if it couldn't be saved
+      @multi = params[:dance] ? dance_params[:multi].to_h.transform_values(&:to_i).select { |_, slot| slot > 0 } : {}
 
       @categories = Category.ordered.pluck(:name, :id)
 
