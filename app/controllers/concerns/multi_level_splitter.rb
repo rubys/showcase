@@ -304,7 +304,7 @@ module MultiLevelSplitter
       # Move heats to new dance
       heats.each do |heat|
         if heat.entry.level_id > split_level
-          heat.update!(dance_id: new_dance.id)
+          heat.update_columns(dance_id: new_dance.id)
         end
       end
     end
@@ -349,7 +349,7 @@ module MultiLevelSplitter
         # Move heats from current dance to next dance if they're outside the new range
         Heat.where(dance: multi_level.dance).includes(entry: :level).each do |heat|
           if heat.entry.level_id > new_stop
-            heat.update!(dance_id: next_multi.dance_id)
+            heat.update_columns(dance_id: next_multi.dance_id)
           end
         end
       else
@@ -369,7 +369,7 @@ module MultiLevelSplitter
         # Move heats
         Heat.where(dance: multi_level.dance).includes(entry: :level).each do |heat|
           if heat.entry.level_id > new_stop
-            heat.update!(dance_id: new_dance.id)
+            heat.update_columns(dance_id: new_dance.id)
           end
         end
       end
@@ -387,7 +387,7 @@ module MultiLevelSplitter
         # Move heats from next dance to current dance if they fall within new stop level
         Heat.where(dance: next_multi.dance).includes(entry: :level).each do |heat|
           if heat.entry.level_id <= new_stop
-            heat.update!(dance_id: multi_level.dance_id)
+            heat.update_columns(dance_id: multi_level.dance_id)
           end
         end
 
@@ -473,7 +473,7 @@ module MultiLevelSplitter
       # Move heats to new dance
       heats.each do |heat|
         if heat.entry.age_id > split_age
-          heat.update!(dance_id: new_dance.id)
+          heat.update_columns(dance_id: new_dance.id)
         end
       end
     end
@@ -558,7 +558,7 @@ module MultiLevelSplitter
           if heat.entry.level_id >= multi_level.start_level &&
              heat.entry.level_id <= multi_level.stop_level &&
              heat.entry.age_id > new_stop_age
-            heat.update!(dance_id: next_sibling.dance_id)
+            heat.update_columns(dance_id: next_sibling.dance_id)
           end
         end
       else
@@ -582,7 +582,7 @@ module MultiLevelSplitter
           if heat.entry.level_id >= multi_level.start_level &&
              heat.entry.level_id <= multi_level.stop_level &&
              heat.entry.age_id > new_stop_age
-            heat.update!(dance_id: new_dance.id)
+            heat.update_columns(dance_id: new_dance.id)
           end
         end
       end
@@ -607,7 +607,7 @@ module MultiLevelSplitter
           if heat.entry.level_id >= multi_level.start_level &&
              heat.entry.level_id <= multi_level.stop_level &&
              heat.entry.age_id <= new_stop_age
-            heat.update!(dance_id: multi_level.dance_id)
+            heat.update_columns(dance_id: multi_level.dance_id)
           end
         end
 
@@ -710,7 +710,7 @@ module MultiLevelSplitter
 
         # Move heats to new dance
         heats_by_type[ct].each do |heat|
-          heat.update!(dance_id: new_dance.id)
+          heat.update_columns(dance_id: new_dance.id)
         end
       end
     end
@@ -779,7 +779,7 @@ module MultiLevelSplitter
 
         # Move heats to new dance
         heats_by_type[ct].each do |heat|
-          heat.update!(dance_id: new_dance.id)
+          heat.update_columns(dance_id: new_dance.id)
         end
       end
     end
