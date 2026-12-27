@@ -538,7 +538,7 @@ class HeatsController < ApplicationController
   # attempt to schedule unscheduled heats when locked
   def schedule_unscheduled
     event = Event.current
-    unscheduled = Heat.includes(:entry).where(number: 0)
+    unscheduled = Heat.includes(entry: [:lead, :follow]).where(number: 0).order(:id)
 
     # find people with time restrictions
     people = unscheduled.map {|heat| [heat.entry.lead_id, heat.entry.follow_id]}.flatten.uniq
@@ -562,14 +562,20 @@ class HeatsController < ApplicationController
       avail = Heat.joins(:entry).where(dance_id: heat.dance_id, category: heat.category).group('number').
         where.not(number: ..0).where.not(number: scored).
         pluck('number, AVG(entries.level_id) as avg_level, COUNT(heats.id) as count').
-        sort_by {|number, level, count| (level - heat.entry.level_id).abs}
+        sort_by {|number, level, count| [(level - heat.entry.level_id).abs, number]}
+
+      # A solo has the floor to itself, so there's no heat to add it to
+      avail = [] if heat.category == 'Solo'
 
       avail.each do |number, level, count|
         next if time_restrictions[heat.entry.lead_id] && !time_restrictions[heat.entry.lead_id].include?(number.to_f)
         next if time_restrictions[heat.entry.follow_id] && !time_restrictions[heat.entry.follow_id].include?(number.to_f)
 
-        on_floor = Entry.joins(:heats).where(heats: {number: [-number, number]}).pluck(:lead_id, :follow_id).flatten
-        next if on_floor.include?(heat.entry.lead_id) || on_floor.include?(heat.entry.follow_id)
+        # Nobody (id=0) can be the partner of several, and whoever avoids someone isn't there with them
+        on_floor = Entry.joins(:heats).where(heats: {number: [-number, number]}).pluck(:lead_id, :follow_id).flatten - [0]
+        couple = [heat.entry.lead, heat.entry.follow]
+        next if couple.any? {|person| on_floor.include?(person.id) || on_floor.include?(person.exclude_id)}
+        next if Person.where(id: on_floor, exclude_id: couple.map(&:id)).any?
 
         category = heat.dance_category
         next if count >= (category&.max_heat_size || event.max_heat_size || 9999)

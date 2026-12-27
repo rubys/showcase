@@ -184,4 +184,28 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
       %w[Clean Renumber Undo].each { |name| assert_select 'button', { text: name, count: 1 } }
     end
   end
+
+  test "doesn't schedule a solo in the heat of another" do
+    solo('First', 1, 901)
+    late = solo('Late', 0, 902)
+    post schedule_heats_url
+    assert_equal 0, Heat.find(late.id).number
+    assert_equal 'no heats scheduled', flash[:notice]
+  end
+
+  test "doesn't schedule someone with whom they avoid" do
+    there, late = heat('There', 1), heat('Late', 0)
+    there.entry.follow.update!(exclude: late.entry.follow)
+    post schedule_heats_url
+    assert_equal 0, Heat.find(late.id).number
+
+    there.entry.follow.update!(exclude: nil)
+    late.entry.follow.update!(exclude: there.entry.follow)
+    post schedule_heats_url
+    assert_equal 0, Heat.find(late.id).number
+
+    late.entry.follow.update!(exclude: nil)
+    post schedule_heats_url
+    assert_equal 1, Heat.find(late.id).number
+  end
 end
