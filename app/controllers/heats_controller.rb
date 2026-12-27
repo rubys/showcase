@@ -189,6 +189,13 @@ class HeatsController < ApplicationController
   # POST /heats/undo
   def undo
     count = Heat.where('prev_number != number').update_all 'number = prev_number'
+
+    # solos had the order that they have on the agenda then
+    if count > 0
+      Heat.where(category: 'Solo').includes(:dance, solo: :category_override, entry: [:lead, :follow]).
+        map(&:base_dance_category).uniq.each {|category| order_solos(category)}
+    end
+
     notice = "#{helpers.pluralize count, 'heat'} undone."
     redirect_to heats_url, notice: notice
   end
@@ -222,8 +229,6 @@ class HeatsController < ApplicationController
         # find unique heat numbers
         numbers = heats.map(&:number).map(&:abs).sort.uniq
 
-        solos = {}
-
         if numbers.include? after
           # heat number in use: rotate
           mappings = before < after ?
@@ -241,33 +246,14 @@ class HeatsController < ApplicationController
         # preload associations to avoid N+1 queries
         heats = heats.includes(solo: [], entry: [:lead, :follow])
 
-        # determine solo order numbers
-        solos = {}
-        heats.each do |heat|
-          order = heat.solo&.order
-          if order && mappings[heat.number]
-            solos[heat.number] = order
-          end
-        end
-
-        # only reorder solos if ALL solos that are to be moved have mappings
-        unless heats.all? {|heat| not heat.solo or mappings[heat.number] == nil or solos[heat.number]}
-          solos = {}
-        end
-
         # apply mapping using bulk updates
         Heat.transaction do
           # collect heat updates
           heat_updates = {}
-          solo_updates = {}
 
           heats.each do |heat|
             if mappings[heat.number]
               heat_updates[heat.id] = mappings[heat.number]
-
-              if heat.solo && solos[heat.number]
-                solo_updates[heat.solo.id] = solos[heat.number]
-              end
             end
           end
 
@@ -276,10 +262,8 @@ class HeatsController < ApplicationController
             Heat.where(id: id).update_all(number: new_number, updated_at: Time.current)
           end
 
-          # bulk update solos
-          solo_updates.each do |id, new_order|
-            Solo.where(id: id).update_all(order: new_order, updated_at: Time.current)
-          end
+          # the order of the solos in these categories follows the agenda
+          heats.select(&:solo).map(&:base_dance_category).uniq.each {|category| order_solos(category)}
         end
       end
 
@@ -737,6 +721,20 @@ class HeatsController < ApplicationController
     # Only allow a list of trusted parameters through.
     def heat_params
       params.require(:heat).permit(:number, :category, :dance_id, :ballroom)
+    end
+
+    # Order the solos of a category as they are on the agenda, which is the order
+    # that Redo puts them in and that the solos page shows.
+    def order_solos(category)
+      solos = Heat.where(category: 'Solo').where.not(number: 0).
+        includes(:dance, solo: :category_override, entry: [:lead, :follow]).
+        select {|heat| heat.solo && heat.base_dance_category == category}.
+        sort_by {|heat| [heat.number.abs, heat.solo.order, heat.id]}.map(&:solo)
+
+      solos.zip(solos.map(&:order).sort).each do |solo, order|
+        next if solo.order == order
+        Solo.where(id: solo.id).update_all(order: order, updated_at: Time.current)
+      end
     end
 
     # Find heats that are not assigned to a judge, and assign them

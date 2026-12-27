@@ -64,4 +64,24 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     assert_redirected_to heats_url
     assert_equal 1, Heat.find(late.id).number
   end
+
+  test "a solo that's moved stays there when redoing the agenda" do
+    solos = [solo('First', 1, 901), solo('Second', 2, 902), solo('Third', 3, 903)]
+    drop '-3', '-1'
+    assert_response :success
+    assert_equal [2, 3, 1], numbers(*solos)
+    assert_equal [902, 903, 901], solos.map { |heat| heat.solo.reload.order }
+
+    post redo_heats_url
+    assert_equal [2, 3, 1], numbers(*solos)
+  end
+
+  test "undoing the move of a solo undoes its order" do
+    solos = [solo('First', 1, 901), solo('Second', 2, 902), solo('Third', 3, 903)]
+    solos.each { |heat| heat.update_columns(prev_number: heat.number) }
+    drop '-3', '-1'
+    post undo_heats_url
+    assert_equal [1, 2, 3], numbers(*solos)
+    assert_equal [901, 902, 903], solos.map { |heat| heat.solo.reload.order }
+  end
 end
