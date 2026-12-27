@@ -98,4 +98,40 @@ class SoloChangesTest < ActionDispatch::IntegrationTest
 
     assert_equal [levels(:two), studios(:two)], [@solo.heat.entry.level, @solo.heat.entry.studio]
   end
+
+  test "saving a form unchanged leaves a solo in its dance's own category" do
+    Category.create!(name: 'Routines', order: 90, routines: true)
+    category = @solo.heat.dance_category
+    assert_nil save_form.category_override
+
+    # A dance that isn't in the agenda isn't a routine either
+    @heat.dance.update!(solo_category: nil)
+    assert_nil save_form.category_override
+
+    @heat.dance.update!(solo_category: category)
+    assert_equal category, @solo.reload.heat.reload.dance_category
+  end
+
+  test "professionals' solos stay in their own category" do
+    Category.create!(name: 'Routines', order: 90, routines: true)
+    Event.current.update!(pro_heats: true)
+    pro = Category.create!(name: 'Pro Solos', order: 91, pro: true)
+    @heat.dance.update!(pro_solo_category: pro)
+    @heat.update!(entry: Entry.create!(**professionals, age: ages(:one), level: levels(:one)))
+
+    assert_equal pro, save_form.heat.reload.dance_category
+  end
+
+  test "a solo with a category of its own still has it to choose for another dance" do
+    @solo.update!(category_override: categories(:two))
+    post agenda_dances_url, params: { id: dances(:tango).id, solo: true, solo_id: @solo.id }, as: :turbo_stream
+
+    assert_select "#solo_category_override_id option[value='#{categories(:two).id}']"
+  end
+
+  test "a routine can be chosen and stays one" do
+    routines = Category.create!(name: 'Routines', order: 90, routines: true)
+    assert_equal routines, save_form(@solo, { 'solo[category_override_id]' => routines.id }).category_override
+    assert_equal routines, save_form.category_override
+  end
 end

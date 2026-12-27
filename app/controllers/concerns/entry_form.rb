@@ -159,6 +159,26 @@ module EntryForm
     )
   end
 
+  # The dance's own category, and those for routines
+  def routine_categories(dance, solo = nil)
+    usual = Solo.usual_category(dance, solo&.heat&.entry&.pro)
+    # With no category, as it is for now rather than the first routine there is
+    choices = [usual ? [usual.name, usual.id] : ['None', '']]
+    choices += Category.where(routines: true).order(:id).map {|category| [category.name, category.id]}
+
+    current = solo&.category_override
+    choices << [current.name, current.id] if current
+    choices.uniq
+  end
+
+  # Where the solo would be anyway isn't an override: that would make a routine
+  # of it, and leave it behind if the dance is moved to another category
+  def choose_category(solo, id)
+    category = Category.find(id.to_i) unless id.blank?
+    return if category && solo.category_override.nil? && category == Solo.usual_category(solo.heat.dance, solo.heat.entry.pro)
+    solo.category_override = category
+  end
+
   def dance_categories(dance, solo=false)
     if solo
       Dance.where(name: dance.name).select {|dance| dance.solo_category}.

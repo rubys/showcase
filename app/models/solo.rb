@@ -15,6 +15,21 @@ class Solo < ApplicationRecord
 
   after_save :upload_blobs, if: -> { song_file.attached? && song_file.blob.created_at > 1.minute.ago }
 
+  # The category that a dance's solos are in, unless they're given another
+  def self.usual_category(dance, pro)
+    whole = Dance.find_by(name: dance.name, order: 0...) if dance.order.to_i < 0
+
+    kind = dance.heat_length ? 'multi' : 'solo'
+
+    [dance, whole].compact.each do |dance|
+      category = (dance["pro_#{kind}_category_id"] if pro) || dance["#{kind}_category_id"]
+      category &&= Category.find_by(id: category)
+      return category if category
+    end
+
+    nil
+  end
+
   # what to show in the 'partners' column.  Special case: show instructors if
   # on the page of the only student in the solo.
   def partners(person = nil)

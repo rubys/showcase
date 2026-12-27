@@ -175,9 +175,7 @@ class SolosController < ApplicationController
     end
 
     if (@solo.category_override_id || Category.where(routines: true).any?) && !event.agenda_based_entries?
-      @overrides = Category.where(routines: true).map {|category| [category.name, category.id]}
-      cat = @solo.heat.dance.solo_category
-      @overrides.unshift [cat.name, cat.id] if cat
+      @overrides = routine_categories(@solo.heat.dance, @solo)
     end
 
     @heat = params[:heat]
@@ -205,7 +203,7 @@ class SolosController < ApplicationController
     end
 
     if solo[:category_override_id]
-      @solo.category_override = Category.find(solo[:category_override_id].to_i)
+      choose_category(@solo, solo[:category_override_id])
     end
 
     @solo.order = (Solo.maximum(:order) || 0) + 1
@@ -263,7 +261,7 @@ class SolosController < ApplicationController
     end
 
     if solo[:category_override_id]
-      @solo.category_override = Category.find(solo[:category_override_id].to_i)
+      choose_category(@solo, solo[:category_override_id])
     end
 
     if not formation.empty? or not @solo.formations.empty?

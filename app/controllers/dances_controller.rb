@@ -151,16 +151,10 @@ class DancesController < ApplicationController
   end
 
   def agenda
-    if Category.where(routines: true).any? && !Event.current.agenda_based_entries?
-      @overrides = Category.where(routines: true).map {|category| [category.name, category.id]}
-      if params[:dance] and params[:dance][:id]
-        dance = Dance.find(params[:dance][:id])
-        cat = dance&.solo_category
-        @overrides.unshift [cat.name, cat.id] if cat
-      end
+    @solo = Solo.find(params[:solo_id]) if params[:solo_id].present?
 
-      solo_id = params[:solo_id]
-      @solo = Solo.find(solo_id) if solo_id
+    if (@solo&.category_override_id || Category.where(routines: true).any?) && !Event.current.agenda_based_entries?
+      @overrides = routine_categories(@dance, @solo)
     else
       @categories = dance_categories(@dance, params[:solo])
     end
