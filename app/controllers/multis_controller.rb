@@ -84,7 +84,7 @@ class MultisController < ApplicationController
       @dance ||= Dance.new
       @dance.heat_length ||= 3
 
-      @dances = Dance.ordered.where(heat_length: nil)
+      @dances = Dance.ordered.where(heat_length: nil, order: 0..)
       @multi = {}
 
       @categories = Category.ordered.pluck(:name, :id)
@@ -108,8 +108,9 @@ class MultisController < ApplicationController
 
       multis = @dance.multi_children
 
-      Dance.all.each do |dance|
-        slot = dances[dance.name]&.to_i || 0
+      # A dance may have hidden copies with the same name, which aren't a choice
+      Dance.where(heat_length: nil).each do |dance|
+        slot = dance.order < 0 ? 0 : dances[dance.name].to_i
         multi = multis.find {|multi| multi.dance_id == dance.id}
 
         if slot == 0
