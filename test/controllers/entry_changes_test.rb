@@ -75,4 +75,12 @@ class EntryChangesTest < ActionDispatch::IntegrationTest
     save_form @entry, "entry[entries][Multi][#{whole.id}]" => '0'
     assert_not Heat.exists?(heat.id)
   end
+
+  test "saving a form unchanged keeps the age when ages are not tracked" do
+    Event.current.update!(track_ages: false)
+    @entry.update!(age: ages(:two))
+
+    save_form
+    assert_equal ages(:two).id, Entry.find(@entry.id).age_id
+  end
 end

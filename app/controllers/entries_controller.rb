@@ -226,6 +226,8 @@ class EntriesController < ApplicationController
   # PATCH/PUT /entries/1 or /entries/1.json
   def update
     entry = params[:entry]
+    # An event that doesn't track ages has no age in the form: keep the entry's
+    entry[:age] ||= @entry.age_id
     replace = find_or_create_entry(entry)
 
     # Store lead and follow for later use
