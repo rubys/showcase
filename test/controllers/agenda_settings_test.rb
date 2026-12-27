@@ -44,4 +44,11 @@ class AgendaSettingsTest < ActionDispatch::IntegrationTest
     post renumber_heats_url, as: :turbo_stream, params: { before: 1, after: 2 }
     assert_response :success
   end
+
+  test "says why settings can't be saved" do
+    @event.update_columns(date: 'whenever')
+    save_settings heat_length: 75
+    assert_redirected_to categories_url(settings: 'on')
+    assert_equal 'Date is missing or invalid', flash[:alert]
+  end
 end

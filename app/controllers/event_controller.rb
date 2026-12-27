@@ -201,6 +201,11 @@ class EventController < ApplicationController
       end
 
       redirect_to dest, notice: notice
+    elsif params[:tab] == 'Categories'
+      # The agenda has these settings too, but isn't one of the tabs.
+      redirect_to categories_path(settings: 'on'), alert: @event.errors.full_messages.to_sentence
+      Event.current = nil
+      return
     else
       setup_settings
       render "event/settings/#{@tab.downcase}", layout: 'settings', status: :unprocessable_content
