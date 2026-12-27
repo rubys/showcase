@@ -116,9 +116,10 @@ class BillablesController < ApplicationController
         (params['person'] || {}).each do |id, value|
           person = Person.find(id)
           if value == '1' and person.package != @billable
+            had = person.package
             person.update(package: @billable)
             count += 1
-            if person.package == nil and [nil, 'added to'].include? operation
+            if had == nil and [nil, 'added to'].include? operation
               operation = 'added to'
             else
               operation = 'changed in'
