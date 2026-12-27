@@ -985,35 +985,6 @@ module HeatScheduler
       @@level = @@event.heat_range_level
       @@age = @@event.heat_range_age
       @@max = @@event.max_heat_size || 9999
-
-      # only combine open/closed dances if the category is the same
-      if @@category == 0
-        @@combinable = []
-      else
-        # Include dances where open and closed categories are the same
-        combinable = Dance.all.select {|dance| dance.open_category && dance.open_category_id == dance.closed_category_id}.map(&:id)
-
-        # Also include split dances that share an agenda category
-        # Group dances by name
-        Dance.all.group_by(&:name).each do |name, dances|
-          next if dances.length == 1  # Skip non-split dances
-
-          # For each agenda category, find all dances (splits) that belong to it
-          category_to_dances = Hash.new { |h, k| h[k] = [] }
-          dances.each do |dance|
-            [dance.open_category_id, dance.closed_category_id].compact.each do |cat_id|
-              category_to_dances[cat_id] << dance.id
-            end
-          end
-
-          # Mark all splits in the same agenda category as combinable
-          category_to_dances.each do |cat_id, dance_ids|
-            combinable.concat(dance_ids) if dance_ids.length > 1
-          end
-        end
-
-        @@combinable = combinable.uniq
-      end
     end
 
     def self.max= max
@@ -1096,7 +1067,7 @@ module HeatScheduler
 
     def match?(dance, dcat, availability, level, age, heat)
       return false unless @dance == dance
-      return false unless @dcat == dcat or @@combinable.include? dance
+      return false unless @dcat == dcat
       return false if heat.category == 'Solo'
 
       return true
@@ -1132,8 +1103,7 @@ module HeatScheduler
 
       return false unless @dance == dance
       return false if heat.category == 'Solo' and @group.length > 0
-      return false unless dcat == @max_dcat or @@combinable.include? dance
-      return false unless dcat == @min_dcat or @@combinable.include? dance
+      return false unless dcat == @dcat
       return false unless (level-@max_level).abs <= @@level
       return false unless (level-@min_level).abs <= @@level
       return false unless (age-@max_age).abs <= @@age

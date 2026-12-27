@@ -143,4 +143,19 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     @scheduler.schedule_heats
     assert_equal [2, 2], layout(heats).map(&:length)
   end
+
+  test "treats professionals the same whatever the number of a dance" do
+    @event.update!(heat_range_cat: 1, pro_heats: true)
+    @dance.update!(open_category: @category)
+    amateur, pro = heat(couple('Amateur'), category: 'Open'), couple('Pro')
+    pro.follow.update!(type: 'Professional', level: nil, age: nil)
+    pro = heat(pro.reload, category: 'Open')
+
+    [@dance.order, @dance.id].each do |order|
+      Dance.where(order: order).where.not(id: @dance.id).update_all(order: 1900)
+      @dance.update!(order: order)
+      @scheduler.schedule_heats
+      assert_equal [[amateur.id], [pro.id]], layout([amateur, pro])
+    end
+  end
 end
