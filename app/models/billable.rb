@@ -36,10 +36,13 @@ class Billable < ApplicationRecord
   def missing
     if type == 'Option'
       option_selected_by = PersonOption.where(option: self).pluck(:person_id)
-      Person.where.not(package: option_included_by.map(&:package)).
+      # Those without a package don't have it either.  (SQL has neither IN nor NOT IN for NULL.)
+      Person.where.not(id: 0).
+        and(Person.where.not(package: option_included_by.map(&:package)).or(Person.where(package: nil))).
         select {|person| !option_selected_by.include? person.id}
     else
-      Person.where(type: type).and(Person.where.not(package: self))
+      Person.where(type: type).
+        and(Person.where.not(package: self).or(Person.where(package: nil)))
     end
   end
 
