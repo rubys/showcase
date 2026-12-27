@@ -71,7 +71,7 @@ another heat is still possible, even when the agenda is locked.</li>
         <tr class="hover:bg-yellow-200"<% unless @locked %> draggable="true" data-drag-id="<%= row.drag_id %>"<% end %>>
           <td class="row text-black font-medium<%= ' pl-8' if row.continued? %>"><%= link_to row.name, edit_category_path(cat.id, part: cat.part) %></td>
           <% if row.scheduled? %>
-          <% entry_count += (count = row.heats.map {|number, ballrooms| ballrooms.values.flatten.length}.sum) %>
+          <% entry_count += (count = row.heats.uniq(&:first).map {|number, ballrooms| ballrooms.values.flatten.length}.sum) %>
           <% unique_heats = row.heats.map(&:first).uniq.length %>
           <% heat_count += unique_heats %>
           <td class="row text-right"><%= count %></td>
@@ -93,7 +93,7 @@ another heat is still possible, even when the agenda is locked.</li>
       <% end %>
     </tbody>
     <% if @agenda['Uncategorized'] %>
-    <% entry_count += (count = @agenda['Uncategorized'].map {|heat| heat.last.map {|ballroom, heats| heats.length}.sum}.sum) %>
+    <% entry_count += (count = @agenda['Uncategorized'].uniq(&:first).map {|heat| heat.last.map {|ballroom, heats| heats.length}.sum}.sum) %>
     <% unique_uncategorized = @agenda['Uncategorized'].map(&:first).uniq.length %>
     <tbody>
     <tr>
