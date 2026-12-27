@@ -337,6 +337,7 @@ class CategoriesController < ApplicationController
             end
           elsif members.empty? || converted
             if own_dances && kind != 'Multi'
+              heats = members.select {|dance| dance.order >= 0}.flat_map {|dance| heats_in_category(dance, kind)}
               members.reject! {|dance| dance.order >= 0 && take_out(dance, columns)}
               members << split_dance(name) if members.empty?
             elsif members.empty?
@@ -348,6 +349,8 @@ class CategoriesController < ApplicationController
               dance.send("#{other}=", nil) if dance.send(other) == @category
               dance.save!
             end
+
+            heats&.each {|heat| heat.update!(dance: members.first)}
           end
         end
       end
@@ -356,6 +359,11 @@ class CategoriesController < ApplicationController
     def take_out(dance, columns)
       columns.each {|col| dance.send("#{col}=", nil) if dance.send(col) == @category}
       dance.save!
+    end
+
+    # The heats of a dance that are in the category go with it when it gets a dance of its own
+    def heats_in_category(dance, kind)
+      dance.heats.where(category: kind).select {|heat| heat.base_dance_category == @category}
     end
 
     # A dance for a category that has a separate set of them
