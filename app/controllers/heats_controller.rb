@@ -308,7 +308,7 @@ class HeatsController < ApplicationController
             if heat.number < 0
               heat.destroy
             else
-              heat.save
+              heat.save! validate: false
             end
           end
         end
@@ -352,7 +352,7 @@ class HeatsController < ApplicationController
     Heat.transaction do
       Heat.where(number: before).each do |heat|
         heat.number = after
-        heat.save
+        heat.save! validate: false
         cat = heat.dance_category
       end
     end
@@ -405,7 +405,7 @@ class HeatsController < ApplicationController
       source.number = Heat.find(params[:target]).number
     end
 
-    source.save!
+    source.save! validate: false
 
     respond_to do |format|
       format.turbo_stream {
@@ -604,7 +604,8 @@ class HeatsController < ApplicationController
   def destroy
     if @heat.number != 0
       notice = "Heat was successfully #{@heat.number < 0 ? 'restored' : 'scratched'}."
-      @heat.update(number: -@heat.number)
+      @heat.number = -@heat.number
+      @heat.save! validate: false
     elsif @heat.entry.heats.length == 1
       @heat.entry.destroy
       notice = "Heat was successfully removed."
@@ -669,7 +670,7 @@ class HeatsController < ApplicationController
         end
 
         heat.number = number
-        heat.save!
+        heat.save! validate: false
         break
       end
 

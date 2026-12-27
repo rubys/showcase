@@ -1,0 +1,67 @@
+require 'test_helper'
+
+# Moving heats on the agenda page, and what's sent back to it.
+class HeatsPageTest < ActionDispatch::IntegrationTest
+  setup do
+    @event = events(:one)
+    @event.update!(heat_range_level: 1, heat_order: 'L', max_heat_size: 9, assign_judges: 0)
+    Event.current = @event
+    Heat.update_all(number: 0)
+    Heat.where(number: 0).destroy_all
+    @category = Category.create!(name: 'Moves & More', order: 900)
+    @dance = Dance.create!(name: 'Moves Waltz', order: 900, closed_category: @category, solo_category: @category)
+  end
+
+  def couple(name)
+    back = (Person.maximum(:back) || 0) + 1
+    lead = Person.create!(name: "#{name}, Lead", studio: studios(:one), type: 'Professional', back: back)
+    follow = Person.create!(name: "#{name}, Follow", studio: studios(:one), type: 'Student', level: levels(:one), age: ages(:one))
+    Entry.create!(lead: lead, follow: follow, age: ages(:one), level: levels(:one))
+  end
+
+  def heat(name, number, dance: @dance, category: 'Closed')
+    Heat.create!(entry: couple(name), dance: dance, category: category, number: number)
+  end
+
+  def solo(name, number, order)
+    heat(name, number, category: 'Solo').tap { |heat| Solo.create!(heat: heat, order: order) }
+  end
+
+  # An entry that was made before a check that it doesn't pass
+  def outdated(heat)
+    heat.entry.update_columns(instructor_id: people(:instructor_two).id)
+    assert_not heat.entry.reload.valid?
+    heat
+  end
+
+  def drop(source, target, section = 'cat-moves-more', **more)
+    post drop_heats_url, as: :json, headers: { Accept: 'text/vnd.turbo-stream.html' }, params: { source: source.to_s, target: target.to_s, id: section, **more }
+  end
+
+  # (A heat remembers its number, even when reloaded.)
+  def numbers(*heats) = heats.map { |heat| Heat.find(heat.id).number }
+
+  test "moves heats whose entry wouldn't be accepted now" do
+    first, second, third = outdated(heat('First', 1)), heat('Second', 3), outdated(heat('Third', 5))
+    post renumber_heats_url
+    assert_equal [1, 2, 3], numbers(first, second, third)
+
+    drop third.id, '-1'
+    assert_response :success
+    assert_equal 1, Heat.find(third.id).number
+
+    drop '-1', '-2', shift: true
+    assert_equal [2, 2, 2], numbers(first, second, third)
+
+    delete heat_url(first)
+    assert_equal(-2, Heat.find(first.id).number)
+  end
+
+  test "schedules a heat whose entry wouldn't be accepted now" do
+    heat('First', 1)
+    late = outdated(heat('Late', 0))
+    post schedule_heats_url
+    assert_redirected_to heats_url
+    assert_equal 1, Heat.find(late.id).number
+  end
+end
