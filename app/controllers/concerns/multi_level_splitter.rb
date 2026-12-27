@@ -123,6 +123,18 @@ module MultiLevelSplitter
       new_dance
     end
 
+    # Remove a split's own dance. Its heats go back to the multi-dance: destroying a dance
+    # destroys the heats, and their scores, too.
+    def remove_split_dance(dance)
+      return unless dance.order < 0
+
+      original_dance = Dance.find_by(name: dance.name, order: 0..)
+      return unless original_dance
+
+      Heat.where(dance_id: dance.id).update_all(dance_id: original_dance.id)
+      Dance.find(dance.id).destroy!
+    end
+
     # Check if we're back to a single multi_level and clean up if so
     def cleanup_if_single_remaining(all_dances, check_age_range: false)
       remaining_multi_levels = MultiLevel.where(dance: all_dances).to_a
@@ -133,7 +145,7 @@ module MultiLevelSplitter
         # If check_age_range is true, only cleanup if age range is nil
         if !check_age_range || (remaining.start_age.nil? && remaining.stop_age.nil?)
           remaining.destroy!
-          all_dances.where(order: ...0).destroy_all
+          all_dances.where(order: ...0).each { |dance| remove_split_dance(dance) }
           return true
         end
       end
@@ -384,7 +396,7 @@ module MultiLevelSplitter
           # Delete this multi_level and its dance if it has negative order
           next_dance = next_multi.dance
           next_multi.destroy!
-          next_dance.destroy! if next_dance.order < 0
+          remove_split_dance(next_dance)
         elsif next_multi.start_level <= new_stop
           # This multi_level is partially subsumed - adjust its start
           next_multi.update!(start_level: new_stop + 1)
@@ -603,7 +615,7 @@ module MultiLevelSplitter
           # This sibling is completely consumed - delete it
           next_dance = next_sibling.dance
           next_sibling.destroy!
-          next_dance.destroy! if next_dance.order < 0
+          remove_split_dance(next_dance)
         elsif next_sibling.start_age <= new_stop_age
           # Partially consumed - adjust start_age
           next_sibling.update!(start_age: new_stop_age + 1)
@@ -797,7 +809,7 @@ module MultiLevelSplitter
         # Delete the sibling's dance if it has negative order
         sibling_dance = sibling.dance
         sibling.destroy!
-        sibling_dance.destroy! if sibling_dance.order < 0
+        remove_split_dance(sibling_dance)
       end
 
       # Remove couple_type from the remaining multi_level and update name
