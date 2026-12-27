@@ -309,16 +309,18 @@ class EntriesController < ApplicationController
         where(entry: { id: Entry.where(lead_id: new_partner.id).or(Entry.where(follow_id: new_partner.id)) }).
         pluck(:number).map(&:to_i).to_set
 
+      # An entry without heats has nothing below to save it
+      replace.save!
+
+      # Solos move too: they would otherwise be destroyed with the entry
       @entry.heats.to_a.each do |heat|
-        if heat.category != 'Solo'
-          # Reset heat number if the new partner already has a heat at this number
-          if heat.number > 0 && partner_heat_numbers.include?(heat.number)
-            heat.number = 0
-          end
-          heat.entry = replace
-          heat.save!
-          @total += 1
+        # Reset heat number if the new partner already has a heat at this number
+        if heat.number > 0 && partner_heat_numbers.include?(heat.number)
+          heat.number = 0
         end
+        heat.entry = replace
+        heat.save!
+        @total += 1
       end
       @entry.reload
       @entry.destroy!
