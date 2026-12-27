@@ -344,8 +344,9 @@ module Printable
 
     @include_times = event.include_times if @include_times.nil?
     if start and @include_times
-      @start = []
-      @finish = []
+      # By number, which may be 2.5
+      @start = {}
+      @finish = {}
 
       @cat_start = {}
       @cat_finish = {}

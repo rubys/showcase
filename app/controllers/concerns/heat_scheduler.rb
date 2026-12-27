@@ -1357,7 +1357,7 @@ module HeatScheduler
 
     return unless @start
 
-    start_times = @heats.map {|heat| heat.first.to_f}.zip(@start.compact)
+    start_times = @heats.map {|heat| [heat.first.to_f, @start[heat.first]]}
 
     people.each do |person|
       ok = person.eligible_heats(start_times)
@@ -1481,7 +1481,7 @@ module HeatScheduler
     generate_agenda
     return unless @start
 
-    start_times = @heats.map {|heat| heat.first.to_f}.zip(@start.compact)
+    start_times = @heats.map {|heat| [heat.first.to_f, @start[heat.first]]}
     
     # Find all problematic heats (unscheduled + availability violations)
     problematic_heats = []
@@ -1664,7 +1664,7 @@ module HeatScheduler
     generate_agenda
     return unless @start
 
-    start_times = @heats.map {|heat| heat.first.to_f}.zip(@start.compact)
+    start_times = @heats.map {|heat| [heat.first.to_f, @start[heat.first]]}
     
     people.each do |person|
       eligible = person.eligible_heats(start_times)

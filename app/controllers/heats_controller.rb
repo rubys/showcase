@@ -60,7 +60,7 @@ class HeatsController < ApplicationController
 
     limited_availability = Person.where.not(available: nil).all
     if @start && limited_availability.any?
-      start_times = @heats.map {|heat| heat.first.to_f}.zip(@start.compact)
+      start_times = @heats.map {|heat| [heat.first.to_f, @start[heat.first]]}
 
       limited_availability.each do |person|
         ok = person.eligible_heats(start_times)
@@ -555,7 +555,7 @@ class HeatsController < ApplicationController
     if people.any?
       @include_times = true
       generate_agenda
-      start_times = @heats.map {|heat| heat.first.to_f}.zip(@start&.compact || [])
+      start_times = @heats.map {|heat| [heat.first.to_f, @start && @start[heat.first]]}
 
       limited_availability.each do |person|
         time_restrictions[person.id] = person.eligible_heats(start_times)

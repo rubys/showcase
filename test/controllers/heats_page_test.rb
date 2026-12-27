@@ -249,4 +249,18 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     Score.create!(heat: Heat.find_by(number: 1), judge: people(:Judy), value: '1')
     assert_enqueued_with(job: TurboCable::BroadcastJob) { drop '-2', '-1' }
   end
+
+  test "shows when a heat between two others starts" do
+    @event.update!(date: '2026-10-16', heat_length: 90, include_times: true, locked: true)
+    Category.where.not(id: @category.id).update_all(time: nil, day: nil, duration: nil)
+    @category.update!(time: '10:00')
+    [heat('First', 1), heat('Second', 2), heat('Between', 2.5), heat('Third', 3), heat('Late', 0)]
+    early = heat('Early', 0)
+    early.entry.follow.update!(available: '<2026-10-16T10:01')
+
+    get heats_url(cat: 'moves-more')
+    assert_equal ['- 10:00 AM', '- 10:01 AM', '- 10:03 AM', '- 10:04 AM'], css_select('#cat-moves-more span.text-base').map { |at| at.text.squish.upcase }
+    post schedule_heats_url
+    assert_equal 1, Heat.find(early.id).number
+  end
 end

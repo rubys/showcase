@@ -35,7 +35,7 @@ body {
   </tr>
   </thead>
   <tbody>
-  <% day = @start && @start.compact.min.day %>
+  <% day = @start && @start.values.compact.min.day %>
   <% heatlist = @heatlist[person] %>
   <% @heats.each do |number, heats| %>
   <% heats.each do |heat| %>
