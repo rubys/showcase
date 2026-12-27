@@ -55,4 +55,24 @@ class EntryChangesTest < ActionDispatch::IntegrationTest
     changed(levels(:two))
     assert_equal 5, heat.reload.number
   end
+
+  test "saving a form unchanged keeps heats in split competitions" do
+    whole = Dance.create!(name: 'Split Waltz', order: 90, heat_length: 1, multi_category: categories(:one))
+    part = Dance.create!(name: 'Split Waltz', order: -90, heat_length: 1, multi_category: categories(:one))
+    heat = Heat.create!(number: 5, entry: @entry, dance: part, category: 'Multi')
+
+    save_form
+    assert Heat.exists?(heat.id)
+    assert_equal [part.id, 5], [heat.reload.dance_id, heat.number]
+    assert_equal 0, @entry.heats.where(dance: whole).count
+  end
+
+  test "a split competition can still be dropped from the form" do
+    whole = Dance.create!(name: 'Split Waltz', order: 90, heat_length: 1, multi_category: categories(:one))
+    part = Dance.create!(name: 'Split Waltz', order: -90, heat_length: 1, multi_category: categories(:one))
+    heat = Heat.create!(number: 0, entry: @entry, dance: part, category: 'Multi')
+
+    save_form @entry, "entry[entries][Multi][#{whole.id}]" => '0'
+    assert_not Heat.exists?(heat.id)
+  end
 end

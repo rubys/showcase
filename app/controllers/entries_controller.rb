@@ -154,7 +154,9 @@ class EntriesController < ApplicationController
 
     @next = params[:next]
 
-    tally_entry
+    shown = @agenda.group_by { |menu| menu[:category] }.
+      transform_values { |menus| menus.flat_map { |menu| menu[:dances].map(&:id) } }
+    tally_entry(shown)
 
     event = Event.current
     if !event.include_open && event.include_closed
@@ -592,18 +594,29 @@ class EntriesController < ApplicationController
       end
     end
 
-    def tally_entry
+    # Group the entry's heats by the form's boxes. shown: the ids of the dances
+    # the form has, by category.
+    def tally_entry(shown)
       @entries = {'Closed' => {}, 'Open' => {}, 'Multi' => {}, 'Solo' => {}}
 
-      @entries.merge!(@entry.heats.
-        group_by {|heat| heat.category}.map do |category, heats|
-        [category, heats.group_by {|heat| heat.dance.id}]
-      end.to_h)
+      @entry.heats.each do |heat|
+        dances = (@entries[heat.category] ||= {})
+        (dances[box_dance_id(heat, shown)] ||= []) << heat
+      end
+    end
+
+    # A competition that is split has a dance (with a negative order) for each
+    # part, but the form may only have a box for the competition as a whole.
+    def box_dance_id(heat, shown)
+      dance = heat.dance
+      return dance.id if dance.order.to_i >= 0 || shown[heat.category]&.include?(dance.id)
+      Dance.find_by(name: dance.name, order: 0..)&.id || dance.id
     end
 
     def update_heats(entry, new: false)
       return unless entry[:entries]
-      tally_entry
+      shown = entry[:entries].keys.to_h { |category| [category, entry[:entries][category].keys.map(&:to_i)] }
+      tally_entry(shown)
 
       dance_limit = Event.current.dance_limit
       dance_override = Dance.where.not(limit: nil).any?
@@ -612,6 +625,9 @@ class EntriesController < ApplicationController
       %w(Closed Open Multi Solo).each do |category|
         next unless entry[:entries][category]
         Dance.all.each do |dance|
+          # Leave dances that the form didn't have as they are
+          next unless shown[category].include? dance.id
+
           heats = @entries[category][dance.id] || []
           was = new ? 0 : heats.count {|heat| heat.number >= 0}
           wants = entry[:entries][category][dance.id.to_s].to_i
