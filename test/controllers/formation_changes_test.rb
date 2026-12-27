@@ -144,4 +144,12 @@ class FormationChangesTest < ActionDispatch::IntegrationTest
     save_form
     assert_equal before, [@solo.heat.entry, @solo.heat.dance, @solo.combo_dance, @solo.formations.map(&:person_id)]
   end
+
+  test "dancers stay in the order they were chosen in" do
+    dancers = 12.times.map { |i| dancer("Number #{i}", 'Student') }
+    post solos_url, params: { solo: { primary: @student.id, partner: @instructor.id, age: ages(:one).id, level: levels(:one).id, dance_id: dances(:waltz).id, combo_dance_id: '',
+      formation: dancers.each_with_index.to_h { |person, i| [(i + 1).to_s, person.id] } } }
+
+    assert_equal dancers.map(&:id), Solo.order(:id).last.formations.order(:id).pluck(:person_id)
+  end
 end
