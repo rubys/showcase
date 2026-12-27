@@ -41,7 +41,7 @@ class Heat < ApplicationRecord
     elsif category == "Solo"
       solo&.category_override || (entry.pro ? dance.pro_solo_category || dance.solo_category : dance.solo_category)
     else
-      dance.closed_category
+      entry.pro ? dance.pro_closed_category || dance.closed_category : dance.closed_category
     end
 
     # If category is nil and this is a split dance (negative order), try the canonical dance
@@ -55,7 +55,7 @@ class Heat < ApplicationRecord
         elsif category == "Solo"
           solo&.category_override || (entry.pro ? canonical.pro_solo_category || canonical.solo_category : canonical.solo_category)
         else
-          canonical.closed_category
+          entry.pro ? canonical.pro_closed_category || canonical.closed_category : canonical.closed_category
         end
       end
     end
