@@ -1387,7 +1387,7 @@ module HeatScheduler
     end
 
     problems.each do |heat, available, person|
-      numbers = available - pinned - [heat.number.to_f]
+      numbers = available - pinned - [heat.number.to_f, 0.0]
       
       # Find all potential alternates with availability scoring
       candidates = Heat.where(category: heat.category, dance_id: heat.dance_id, number: numbers).order(:id).pluck(:number).uniq
@@ -1530,6 +1530,9 @@ module HeatScheduler
     end
     
     return if available_heats.empty?
+
+    # A solo is never danced along with another heat
+    return if heat.category == 'Solo'
 
     max_size = heat.base_dance_category&.max_heat_size || Event.current.max_heat_size || 9999
 

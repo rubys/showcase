@@ -174,4 +174,30 @@ class HeatSchedulerRulesTest < ActiveSupport::TestCase
     assert_equal 1, scheduled.reload.number
     assert_equal [0, 0], unscheduled.map { |heat| heat.reload.number }
   end
+
+  test "doesn't swap a heat with those without a place" do
+    late = couple('Late')
+    late.lead.update!(available: '>2026-01-01T12:00')
+    unscheduled = [heat(couple('First')), heat(couple('Second'))]
+    scheduled = heat(late, 1)
+    times = [Time.parse('2026-01-01T13:00'), Time.parse('2026-01-01T11:00')]
+    @scheduler.define_singleton_method(:generate_agenda) do
+      @start = times
+      @heats = [[0, unscheduled], [1, [scheduled]]]
+    end
+
+    @scheduler.exchange_heats([late.lead])
+    assert_equal [0, 0], unscheduled.map { |heat| heat.reload.number }
+  end
+
+  test "leaves a solo alone on the floor" do
+    late = couple('Late')
+    late.lead.update!(available: '<2026-01-01T12:00')
+    solos = [heat(couple('Other'), 1, category: 'Solo'), heat(late, 2, category: 'Solo')]
+    solos.each_with_index { |heat, i| Solo.create!(heat: heat, order: 900 + i) }
+    times = [[1.0, Time.parse('2026-01-01T11:00')], [2.0, Time.parse('2026-01-01T13:00')]]
+
+    @scheduler.rescue_single_heat(solos.last, [late.lead], times)
+    assert_equal 2, solos.last.reload.number
+  end
 end
