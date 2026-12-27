@@ -57,6 +57,12 @@ class CategoriesController < ApplicationController
       @category.time = Chronic.parse(@category.time).iso8601[11..15]
     end
 
+    # canonicalize day: the form offers dates when the event has a range of them
+    if @category.day =~ /^\s*[a-z]/i && @event_date =~ /^(\d{4}-\d{2}-\d{2}) - (\d{4}-\d{2}-\d{2})$/
+      day = (Date.parse($1)..Date.parse($2)).find {|date| @category.day.strip.downcase.start_with? date.strftime('%A').downcase}
+      @category.day = day.iso8601 if day
+    end
+
     form_init
   end
 
