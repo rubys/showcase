@@ -1206,8 +1206,8 @@ module Printable
           # Apply age cost overrides (same logic as in _entry.html.erb)
           base_cost = @cost[category] || 0
           # Apply the same age cost override logic as the entry view
-          if @track_ages && age_cost[entry.age_id]&.heat_cost
-            base_cost = age_cost[entry.age_id].heat_cost
+          if @track_ages
+            base_cost = age_cost[entry.age_id]&.for(heat.category) || base_cost
           end
 
           if dance_category&.studio_cost_override

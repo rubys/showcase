@@ -68,7 +68,7 @@
          cost = @cost[cost_category] || 0
        end
        cost -= 5 if ENV['RAILS_APP_DB'] == '2024-laval' && entry.age.category.start_with?('J')
-       cost = age_cost[entry.age_id].heat_cost || cost if @track_ages && age_cost[entry.age_id]
+       cost = age_cost[entry.age_id].for(category) || cost if @track_ages && age_cost[entry.age_id]
 
        # For pro-pro solos, override level display
        display_level = (is_pro_pro && category == 'Solo') ? 'Pro Solo' : level
