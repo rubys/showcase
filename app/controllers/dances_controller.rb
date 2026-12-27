@@ -280,7 +280,7 @@ class DancesController < ApplicationController
           associations[:dance_closed_category_id] = closed.first
         end
 
-        if closed.length == 1
+        if solo.length == 1
           associations[:dance_solo_category_id] = solo.first
         end
 
