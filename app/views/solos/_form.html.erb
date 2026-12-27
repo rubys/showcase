@@ -66,12 +66,10 @@
     <div class="my-5">
     <%= form.label :on_floor, 'Instructors' %>
     <ul class="ml-6">
-    <li class="my-2"><%= form.radio_button :on_floor, 1, checked: @on_floor %> On the dance floor with students
-    <li classs="my-2"><%= form.radio_button :on_floor, 0, checked: !@on_floor %> Credit only
+    <li class="my-2"><%= form.radio_button :on_floor, 1, checked: @on_floor == true %> On the dance floor with students
+    <li class="my-2"><%= form.radio_button :on_floor, 0, checked: @on_floor == false %> Credit only
     </ul>
     </div>
-    <% elsif @instructor&.type == "Professional" && @person&.id == 0 %>
-    <%= form.hidden_field :on_floor, value: 1 %>
     <% end %>
   <% end %>
 </div>

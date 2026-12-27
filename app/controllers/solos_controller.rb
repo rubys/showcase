@@ -272,7 +272,7 @@ class SolosController < ApplicationController
       @solo.formations.each do |record|
         if not formation.include? record.person_id
           Formation.delete(record)
-        elsif record.person.type == "Professional"
+        elsif record.person.type == "Professional" && solo[:on_floor]
           record.update on_floor: solo[:on_floor] == '1'
         end
       end

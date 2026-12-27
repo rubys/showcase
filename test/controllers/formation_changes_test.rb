@@ -75,4 +75,45 @@ class FormationChangesTest < ActionDispatch::IntegrationTest
     delete solo_url(@solo, primary: 0)
     assert_redirected_to studio_url(@studio)
   end
+
+  test "saving a studio's formation unchanged keeps credit only" do
+    of_the_studio
+    join(@instructor, false)
+    save_form
+    assert_equal [false], on_floor
+  end
+
+  test "saving a studio's formation unchanged keeps instructors on the floor" do
+    of_the_studio
+    @heat.entry.update_columns(instructor_id: nil)
+    join(@instructor)
+    save_form
+    assert_equal [true], on_floor
+  end
+
+  test "saving a formation of professionals unchanged keeps them on the floor" do
+    Event.current.update!(pro_heats: true)
+    @heat.update!(entry: Entry.create!(lead: @instructor, follow: dancer('Fay'), age: ages(:one), level: levels(:one)))
+    join(dancer('Al'))
+    save_form
+    assert_equal [true], on_floor
+  end
+
+  test "saving a formation unchanged keeps some on the floor and some not" do
+    join(dancer('Al'))
+    join(dancer('Bo'), false)
+    save_form
+    assert_equal [true, false], on_floor
+  end
+
+  test "instructors can be put on the floor and taken off" do
+    join(dancer('Al'))
+    join(dancer('Bo'), false)
+    save_form({ 'solo[on_floor]' => '0' })
+    assert_equal [false, false], on_floor
+    save_form
+    assert_equal [false, false], on_floor
+    save_form({ 'solo[on_floor]' => '1' })
+    assert_equal [true, true], on_floor
+  end
 end

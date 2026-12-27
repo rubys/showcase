@@ -81,7 +81,9 @@ class FormationsController < ApplicationController
       @overrides = routine_categories(@solo.heat.dance, @solo)
     end
 
-    @on_floor = @solo.formations.all? {|formation| formation.on_floor}
+    # Neither, if only some of the instructors are
+    on_floor = @solo.formations.select {|formation| formation.person.type == 'Professional'}.map(&:on_floor).uniq
+    @on_floor = on_floor.empty? || on_floor.first if on_floor.length < 2
     @heat = params[:heat]
     @locked = Event.current.locked?
 
