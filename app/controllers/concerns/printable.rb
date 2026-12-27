@@ -385,11 +385,13 @@ module Printable
           # Only add time for the first occurrence of each heat number
           # (to avoid double-counting when multi-heats are expanded)
           if last_number_processed != number
-            if heats.first.dance.heat_length
-              start += heat_length * heats.first.dance.heat_length
+            # competitions danced together may not have the same number of dances
+            longest = heats.map(&:dance).max_by {|dance| [dance.heat_length.to_i, dance.semi_finals ? 1 : 0]}
+            if longest.heat_length
+              start += heat_length * longest.heat_length
               # Only add semi-finals time if there are more than 8 couples
-              if heats.first.dance.semi_finals && heats.length > 8
-                start += heat_length * heats.first.dance.heat_length
+              if longest.semi_finals && heats.length > 8
+                start += heat_length * longest.heat_length
               end
             elsif heats.any? {|heat| heat.number > 0}
               if heats.length == 1 and heats.first.category == 'Solo'

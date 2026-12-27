@@ -263,4 +263,14 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     post schedule_heats_url
     assert_equal 1, Heat.find(early.id).number
   end
+
+  test "a heat takes as long as the longest of its dances" do
+    @event.update!(date: '2026-10-16', heat_length: 60, include_times: true)
+    Category.where.not(id: @category.id).update_all(time: nil, day: nil, duration: nil)
+    @category.update!(time: '10:00')
+    short, long = [2, 5].map { |n| Dance.create!(name: "Moves #{n}", order: 960 + n, heat_length: n, multi_category: @category) }
+    [heat('Short', 1, dance: short, category: 'Multi'), heat('Long', 1, dance: long, category: 'Multi'), heat('Next', 2)]
+    get heats_url(cat: 'moves-more')
+    assert_equal ['- 10:00 AM', '- 10:05 AM'], css_select('#cat-moves-more span.text-base').map { |at| at.text.squish.upcase }
+  end
 end
