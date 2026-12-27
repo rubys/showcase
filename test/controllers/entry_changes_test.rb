@@ -49,4 +49,10 @@ class EntryChangesTest < ActionDispatch::IntegrationTest
   test "changing the level of an entry without heats" do
     assert_empty changed(levels(:two)).heats
   end
+
+  test "changing the level keeps heat numbers" do
+    heat = Heat.create!(number: 5, entry: @entry, dance: dances(:waltz), category: 'Closed')
+    changed(levels(:two))
+    assert_equal 5, heat.reload.number
+  end
 end

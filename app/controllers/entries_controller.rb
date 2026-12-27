@@ -300,13 +300,11 @@ class EntriesController < ApplicationController
       @total = 0
       @entry.reload
 
-      # Determine which person is the new partner (the one that changed)
-      new_partner = (replace.lead == @entry.lead) ? replace.follow : replace.lead
-
-      # Find all heat numbers the new partner is already scheduled for
-      partner_heat_numbers = Heat.where(number: 1..).
+      # Find all heat numbers anyone new to the entry is already scheduled for
+      newcomers = [replace.lead_id, replace.follow_id] - [@entry.lead_id, @entry.follow_id, 0]
+      busy_heat_numbers = Heat.where(number: 1..).
         joins(:entry).
-        where(entry: { id: Entry.where(lead_id: new_partner.id).or(Entry.where(follow_id: new_partner.id)) }).
+        where(entry: { id: Entry.where(lead_id: newcomers).or(Entry.where(follow_id: newcomers)) }).
         pluck(:number).map(&:to_i).to_set
 
       # An entry without heats has nothing below to save it
@@ -314,8 +312,8 @@ class EntriesController < ApplicationController
 
       # Solos move too: they would otherwise be destroyed with the entry
       @entry.heats.to_a.each do |heat|
-        # Reset heat number if the new partner already has a heat at this number
-        if heat.number > 0 && partner_heat_numbers.include?(heat.number)
+        # Reset heat number if a newcomer already has a heat at this number
+        if heat.number > 0 && busy_heat_numbers.include?(heat.number)
           heat.number = 0
         end
         heat.entry = replace
