@@ -103,13 +103,18 @@
   <% end %>
 
   <% if @student %>
-  <% invoice[:dances].keys.sort_by(&:name).each do |person| %>
-  <% next if person.type != 'Student' or @couples.values.include? person.id %>
-  <% next if @instructor and person != @instructor and person.invoice_to_id != @instructor.id %>
+  <%
+    billed = invoice[:dances].keys.sort_by(&:name).reject do |person|
+      person.type != 'Student' or @couples.values.include? person.id or
+        (@instructor and person != @instructor and person.invoice_to_id != @instructor.id) or
+        (!person.package_id && person.options.empty? && invoice[:dances][person].values.sum == 0)
+    end
+    owed = 0
+  %>
+  <% billed.each do |person| %>
 
   <%
     dances = invoice[:dances][person]
-    next if !person.package_id && person.options.empty? && dances.values.sum == 0
     registration = (@registration || person.package&.price || 0) / (person.package&.couples ? 2 : 1)
     registration = 0 unless person.studio == studio
     partner = nil
@@ -239,7 +244,15 @@
     <th class="pr-8">Total:
     <td align="right"><%= localized_currency(dances[:cost] + dances[:purchases]) %></td>
   </tr>
-  <% if @payments&.any? %>
+  <% owed += dances[:cost] + dances[:purchases] %>
+  <%# What's been paid is for everyone on the invoice, so it's taken off at the end %>
+  <% if @payments&.any? && person == billed.last %>
+  <% if billed.length > 1 %>
+  <tr>
+    <th class="pr-8">Total for everyone:
+    <td align="right"><%= localized_currency(owed) %></td>
+  </tr>
+  <% end %>
   <tr>
     <td colspan="2"><hr class="border-gray-300 my-2"></td>
   </tr>
@@ -254,7 +267,7 @@
   </tr>
   <tr>
     <th class="pr-8">Balance Due:
-    <td align="right"><%= localized_currency((dances[:cost] + dances[:purchases]) - (@total_payments || 0)) %></td>
+    <td align="right"><%= localized_currency(owed - (@total_payments || 0)) %></td>
   </tr>
   <% end %>
   </table>
