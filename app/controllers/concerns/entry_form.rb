@@ -4,8 +4,9 @@ module EntryForm
     @person ||= Person.find(id) if id
     @person ||= Person.nobody if @studio
 
-    # Nobody can be a student too, but isn't whose form this is
-    if entry and (@person&.type != 'Student' or @person.id == 0)
+    # Nobody can be a student too, but isn't whose form this is, and nor is
+    # someone else in a formation: they'd take the place of one of the couple
+    if entry and (@person&.type != 'Student' or @person.id == 0 or ![entry.lead_id, entry.follow_id].include?(@person.id))
       if entry.follow.type == "Student" and entry.follow.id != 0
         @person = entry.follow
       else

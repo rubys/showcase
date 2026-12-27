@@ -293,7 +293,7 @@ class SolosController < ApplicationController
       end
 
       if @solo.update(solo_params)
-        format.html { redirect_to params['return-to'] || @person,
+        format.html { redirect_to params['return-to'] || page_for(@person, @solo.formations.reload),
           notice: "#{formation.empty? ? 'Solo' : 'Formation'} was successfully updated." }
         format.json { render :show, status: :ok, location: @solo }
       else
@@ -430,7 +430,7 @@ class SolosController < ApplicationController
     end
 
     respond_to do |format|
-      format.html { redirect_to person_path(person), status: 303, notice: notice }
+      format.html { redirect_to page_for(person, formation), status: 303, notice: notice }
       format.json { head :no_content }
     end
   end
@@ -622,6 +622,11 @@ class SolosController < ApplicationController
     def set_studio_from_solo
       entry = @solo.heat.entry
       @studio = entry.lead.studio || entry.follow.studio
+    end
+
+    # Nobody has no page to go back to: a studio's formation goes to the studio
+    def page_for(person, formations)
+      person.id == 0 && formations.first&.person&.studio || person
     end
 
     # Renumber heats to match new solo order
