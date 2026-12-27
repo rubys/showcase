@@ -252,7 +252,7 @@ class CategoriesController < ApplicationController
       @entries = {'Closed' => {}, 'Open' => {}, 'Solo' => {}, 'Multi' => {}}
       @columns = Dance.maximum(:col)
 
-      if @category.id
+      if @category.id && @category.instance_of?(Category)
         dances.each do |dance|
           # ensure dance is in the list
           if dance.heat_length == nil
@@ -266,37 +266,9 @@ class CategoriesController < ApplicationController
           end
 
           # mark dances that are in the category
-          if @category.pro
-            if dance.pro_open_category_id == @category.id
-              @entries['Open'][dance.name] = true
-            end
-
-            if dance.pro_closed_category_id == @category.id
-              @entries['Closed'][dance.name] = true
-            end
-
-            if dance.pro_solo_category_id == @category.id
-              @entries['Solo'][dance.name] = true
-            end
-
-            if dance.pro_multi_category_id == @category.id
-              @entries['Multi'][dance.name] = true
-            end
-          else
-            if dance.open_category_id == @category.id
-              @entries['Open'][dance.name] = true
-            end
-
-            if dance.closed_category_id == @category.id
-              @entries['Closed'][dance.name] = true
-            end
-
-            if dance.solo_category_id == @category.id
-              @entries['Solo'][dance.name] = true
-            end
-
-            if dance.multi_category_id == @category.id
-              @entries['Multi'][dance.name] = true
+          KINDS.each do |kind, columns|
+            if columns.any? {|column| dance.send("#{column}_id") == @category.id}
+              @entries[kind][dance.name] = true
             end
           end
         end
@@ -325,186 +297,89 @@ class CategoriesController < ApplicationController
       dance.destroy!
     end
 
+    KINDS = {
+      'Open' => %i[open_category pro_open_category],
+      'Closed' => %i[closed_category pro_closed_category],
+      'Solo' => %i[solo_category pro_solo_category],
+      'Multi' => %i[multi_category pro_multi_category]
+    }
+
+    # Put the dances that are checked in the category, and take out those that aren't.  A dance that's
+    # in it already is left as it is, whether that's the dance itself or a hidden copy, as its heats
+    # are there because of that.  Kinds of dances that aren't on the form are left alone.
     def update_dances(include, pro)
       return unless @category.instance_of? Category
 
-      @total = 0
+      own_dances = Event.current.agenda_based_entries? && @category.routines?
+      return_split_dances if Event.current.agenda_based_entries? && !own_dances
 
-      categories = [
-        ['Open', :open_category, :pro_open_category],
-        ['Closed', :closed_category, :pro_closed_category],
-        ['Solo', :solo_category, :pro_solo_category],
-        ['Multi', :multi_category, :pro_multi_category]
-      ]
+      converted = %w[pro routines].any? do |name|
+        before, after = @category.saved_changes[name]
+        !@category.previously_new_record? && !!before != !!after
+      end
 
-      if Event.current.agenda_based_entries?
-        if @category.routines?
-          categories.each do |cat, normal, pro|
-            # Delete all dances that are not longer in the category
-            # resetting the included count for those that are
-            Dance.all.each do |dance|
-              next if dance.order >= 0
-              if dance.send(normal) == @category
-                if pro == '1' || include[cat]&.[](dance.name).to_i == 0
-                  remove_split_dance(dance)
-                elsif include[cat]&.[](dance.name).to_i > 0
-                  include[cat][dance.name] = 0
-                end
-              end
+      KINDS.each do |kind, columns|
+        column, other = pro == '1' ? columns.reverse : columns
 
-              if dance.send(pro) == @category
-                if pro == '0' || include[cat]&.[](dance.name).to_i == 0
-                  remove_split_dance(dance)
-                elsif include[cat]&.[](dance.name).to_i > 0
-                  include[cat][dance.name] = 0
-                end
-              end
-            end
+        (include&.[](kind) || {}).each do |name, value|
+          members = Dance.where(name: name).to_a.select do |dance|
+            columns.any? {|col| dance.send(col) == @category}
+          end
 
-            # Create new dances for those that are now in the category
-            # again, resetting the included count
-            include[cat]&.each do |name, value|
-              next if value.to_i == 0
-              order = [Dance.minimum(:order), 0].min - 1
-              if pro == '1'
-                Dance.create!(name: name, pro => @category, order: order)
+          if value.to_i == 0
+            members.each do |dance|
+              if own_dances && dance.order < 0
+                remove_split_dance(dance)
               else
-                Dance.create!(name: name, normal => @category, order: order)
+                columns.each {|col| dance.send("#{col}=", nil) if dance.send(col) == @category}
+                dance.save!
               end
-              @total += 1
-              include[cat][name] = 0
             end
-          end
-        else
-          # Move all heats that are in the category back to main program dances
-          dupes = Dance.all.select do |dance|
-            dance.order < 0 && !dance.heat_length && (dance.freestyle_category == @category || dance.solo_category == @category)
-          end
+          elsif members.empty? || converted
+            if own_dances && kind != 'Multi'
+              members.reject! {|dance| dance.order >= 0 && take_out(dance, columns)}
+              members << split_dance(name) if members.empty?
+            elsif members.empty?
+              members = Dance.where(name: name, order: 0...).to_a
+            end
 
-          dupes.each do |dupe|
-            real = Dance.find_by(name: dupe.name, order: 0...)
-            dupe.heats.each do |heat|
-              heat.dance = real
-              heat.save!
+            members.each do |dance|
+              dance.send("#{column}=", @category)
+              dance.send("#{other}=", nil) if dance.send(other) == @category
+              dance.save!
             end
-            Solo.where(combo_dance_id: dupe.id).update_all(combo_dance_id: real&.id)
-            dupe.delete
           end
         end
       end
+    end
 
-      Dance.all.each do |dance|
-        next if dance.order < 0
-        if pro == "1"
-          if dance.open_category == @category
-            dance.open_category = nil
-          end
+    def take_out(dance, columns)
+      columns.each {|col| dance.send("#{col}=", nil) if dance.send(col) == @category}
+      dance.save!
+    end
 
-          if dance.closed_category == @category
-            dance.closed_category = nil
-          end
+    # A dance for a category that has a separate set of them
+    def split_dance(name)
+      order = [Dance.minimum(:order), 0].min - 1
+      dance = Dance.find_by(name: name, order: 0...)
+      Dance.new(name: name, order: order, limit: dance&.limit, cost_override: dance&.cost_override)
+    end
 
-          if dance.solo_category == @category
-            dance.solo_category = nil
-          end
+    # Move all heats that are in the category back to main program dances
+    def return_split_dances
+      dupes = Dance.where(order: ...0, heat_length: nil).select do |dance|
+        KINDS.values.flatten.any? {|column| dance.send(column) == @category}
+      end
 
-          if dance.multi_category == @category
-            dance.multi_category = nil
-          end
-
-          if dance.pro_open_category == @category
-            if include['Open']&.[](dance.name).to_i == 0
-              dance.pro_open_category = nil
-            end
-          elsif include['Open']&.[](dance.name).to_i == 1
-            dance.pro_open_category = @category
-          end
-
-          if dance.pro_closed_category == @category
-            if include['Closed']&.[](dance.name).to_i == 0
-              dance.pro_closed_category = nil
-            end
-          elsif include['Closed']&.[](dance.name).to_i == 1
-            dance.pro_closed_category = @category
-          end
-
-          if dance.pro_solo_category == @category
-            if include['Solo']&.[](dance.name).to_i == 0
-              dance.pro_solo_category = nil
-            end
-          elsif include['Solo']&.[](dance.name).to_i == 1
-            dance.pro_solo_category = @category
-          end
-
-          if dance.pro_multi_category == @category
-            if include['Multi']&.[](dance.name).to_i == 0
-              dance.pro_multi_category = nil
-            end
-          elsif include['Multi']&.[](dance.name).to_i == 1
-            dance.pro_multi_category = @category
-          end
-
-        else
-
-          if dance.pro_open_category == @category
-            dance.pro_open_category = nil
-          end
-
-          if dance.pro_closed_category == @category
-            dance.pro_closed_category = nil
-          end
-
-          if dance.pro_solo_category == @category
-            dance.pro_solo_category = nil
-          end
-
-          if dance.pro_multi_category == @category
-            dance.pro_multi_category = nil
-          end
-
-          if include
-            if include['Open']
-              if dance.open_category == @category
-                if include['Open'][dance.name].to_i == 0
-                  dance.open_category = nil
-                end
-              elsif include['Open'][dance.name].to_i == 1
-                dance.open_category = @category
-              end
-            end
-
-            if include['Closed']
-              if dance.closed_category == @category
-                if include['Closed'][dance.name].to_i == 0
-                  dance.closed_category = nil
-                end
-              elsif include['Closed'][dance.name].to_i == 1
-                dance.closed_category = @category
-              end
-            end
-
-            if dance.solo_category == @category
-              if include['Solo'][dance.name].to_i == 0
-                dance.solo_category = nil
-              end
-            elsif include['Solo'][dance.name].to_i == 1
-              dance.solo_category = @category
-            end
-
-            if dance.multi_category == @category
-              if include['Multi'][dance.name].to_i == 0
-                dance.multi_category = nil
-              end
-            elsif include['Multi'] and include['Multi'][dance.name].to_i == 1
-              dance.multi_category = @category
-            end
-          end
+      dupes.each do |dupe|
+        real = Dance.find_by(name: dupe.name, order: 0...)
+        next unless real
+        dupe.heats.each do |heat|
+          heat.dance = real
+          heat.save!
         end
-
-        if dance.changed?
-          dance.save!
-          @total += 1
-        end
+        Solo.where(combo_dance_id: dupe.id).update_all(combo_dance_id: real.id)
+        dupe.delete
       end
     end
 
