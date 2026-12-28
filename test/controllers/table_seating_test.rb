@@ -58,4 +58,15 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
       assert_empty Person.where(table_id: nil).where.not(id: 0), url
     end
   end
+
+  test "packing ends when a studio is larger than a table that seats one or two" do
+    guests(3)
+    [1, 2].each do |size|
+      @event.update!(table_size: size)
+      Timeout.timeout(20) { post pack_tables_url }
+      assert_redirected_to tables_url
+      assert_equal [size], (Table.all.map { |table| table.people.count }.uniq - [1]).presence || [1]
+      assert_empty Person.where(table_id: nil).where.not(id: 0)
+    end
+  end
 end

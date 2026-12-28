@@ -371,8 +371,8 @@ module TableAssigner
         current_table.concat(best_component[:people])
         component_groups.delete(best_component)
       else
-        # Split component (only if allowed)
-        if best_component[:can_split] && remaining_seats >= 2
+        # Split component (only if allowed, or if it's larger than a table)
+        if current_table.empty? || (best_component[:can_split] && remaining_seats >= 2)
           people_to_add = best_component[:people].shift(remaining_seats)
           current_table.concat(people_to_add)
           best_component[:size] = best_component[:people].size
