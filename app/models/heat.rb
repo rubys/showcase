@@ -283,7 +283,8 @@ class Heat < ApplicationRecord
     end
     
     # Rule 9: sort by minimum total place marks
-    initial_rankings = places.map {|couple, results| [couple, results.values.sum]}.
+    # (as floats, as 11 and 11.0 aren't the same key, and a shared place is one like 2.5)
+    initial_rankings = places.map {|couple, results| [couple, results.values.sum.to_f]}.
       group_by {|couple, total| total}.
       map {|total, couples| [total, couples.map(&:first)]}.
       sort_by {|total, couples| total}

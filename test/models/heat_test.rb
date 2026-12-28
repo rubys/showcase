@@ -577,6 +577,17 @@ class HeatTest < ActiveSupport::TestCase
     end
   end
 
+  test "a shared place can be part of a tie" do
+    places = {
+      101 => { waltz: 1, foxtrot: 1, tango: 1 },
+      102 => { waltz: 2.5, foxtrot: 1, tango: 7.5 },
+      103 => { waltz: 7, foxtrot: 2, tango: 2 },
+    }
+
+    # both add up to 11, and 103 has more second places or better
+    assert_equal({ 101 => 1, 103 => 2, 102 => 3 }, Heat.rank_summaries(places))
+  end
+
   final_example = {
     waltz: {
       a: {111 => 2, 112 => 6, 113 => 8, 114 => 7, 115 => 1, 116 => 4, 117 => 5, 118 => 3},
