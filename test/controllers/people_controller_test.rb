@@ -5,6 +5,26 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
     @person = people(:Arthur)
   end
 
+  test "heat sheets have everybody when some of a heat's ballrooms are set" do
+    Event.current.update!(ballrooms: 3)
+    Category.update_all(ballrooms: nil)
+    heat = Heat.find_by!(category: 'Multi', number: 1..)
+    heat.update_columns(ballroom: 'A')
+    others = Entry.where.not(id: heat.entry_id).first(2).map do |entry|
+      Heat.create!(number: heat.number, category: 'Multi', dance: heat.dance, entry: entry)
+    end
+    others.first.update_columns(ballroom: 'B')
+
+    get heats_people_url
+    assert_response :success
+    [heat, *others].each do |each|
+      sheet = css_select('table').find { |table| table.at_css('thead td').text.strip.start_with? each.entry.lead.name }
+      dances = sheet.css('tbody tr.text-sm').count { |row| row.text.include?('Multi') }
+      entries = Entry.where(lead: each.entry.lead).or(Entry.where(follow: each.entry.lead))
+      assert_equal Heat.where(category: 'Multi', entry: entries).count, dances, each.entry.lead.name
+    end
+  end
+
   test "should get index" do
     get people_url
     assert_response :success
