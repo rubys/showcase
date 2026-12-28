@@ -73,7 +73,8 @@ class Person < ApplicationRecord
     SQL
     .where(<<-SQL)
       (person_options.option_id = #{option_id.to_i} OR package_includes.option_id = #{option_id.to_i})
-      AND (person_options.table_id IS NULL OR person_options.id IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM person_options seated WHERE seated.person_id = people.id
+        AND seated.option_id = #{option_id.to_i} AND seated.table_id IS NOT NULL)
     SQL
     .distinct
   }

@@ -113,4 +113,21 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     assert_equal [kept], locked.person_options.map(&:person)
     assert_empty PersonOption.where(person: gone)
   end
+
+  test "people with two of an option have one seat" do
+    guest, other = guests(2)
+    locked = table(1, option: @option, locked: true)
+    choose(guest, table: locked)
+    choose(guest)
+    [assign_tables_url(option_id: @option.id), pack_tables_url(option_id: @option.id)].each do |url|
+      post url
+      assert_equal [guest], locked.reload.person_options.map(&:person), url
+      assert_equal 1, Table.where(option: @option).count, url
+    end
+    assert_empty Person.with_option_unassigned(@option.id)
+
+    choose(other)
+    choose(other)
+    assert_equal [other], Person.with_option_unassigned(@option.id).to_a
+  end
 end

@@ -35,9 +35,7 @@ module TableAssigner
         people = Person.joins(:studio)
                        .with_option(@option.id)
                        .where.not(id: 0, name: 'Nobody')
-                       .joins("LEFT JOIN person_options po_locked ON people.id = po_locked.person_id AND po_locked.option_id = #{@option.id}")
-                       .joins("LEFT JOIN tables t_locked ON po_locked.table_id = t_locked.id AND t_locked.locked = true")
-                       .where("t_locked.id IS NULL")
+                       .where.not(id: PersonOption.joins(:table).where(option_id: @option.id, tables: { locked: true }).select(:person_id))
                        .order('studios.name, people.name')
       else
         # For main event tables, get all people except those at locked tables
