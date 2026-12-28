@@ -29,7 +29,7 @@
     method: :delete, params: {primary: @person&.id, 'return-to': return_to}.compact, data: { turbo: false } %>
   <% else %>
   <%= up_link 'Remove this heat', heat_path(@heat), class: 'btn-grey my-0',
-    method: :delete, params: {primary: @person&.id, 'return-to': return_to}.compact, data: { turbo: false, turbo_confirm: 'Are you sure?' } %>
+    method: :delete, params: {primary: @person&.id, 'return-to': return_to}.compact, form: { data: { turbo_confirm: 'Are you sure?' } } %>
   <% end %>
 
   <% if return_to %>

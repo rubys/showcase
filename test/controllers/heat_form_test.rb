@@ -176,4 +176,11 @@ class HeatFormTest < ActionDispatch::IntegrationTest
       assert_equal ['Form One', 'Form Two'], response.body.scan(/<option[^>]*>([^<]*)/).flatten
     end
   end
+
+  test "asks before a heat is removed" do
+    heat = heat(number: 0)
+    get edit_heat_url(heat, primary: heat.entry.follow_id)
+    # Turbo is who asks
+    assert_select 'form[data-turbo-confirm] button:not([data-turbo=false])', 'Remove this heat'
+  end
 end
