@@ -143,4 +143,13 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     patch table_url(first), params: { table: { number: 3 } }
     assert_equal [1, 3, 1], [main, first, second].map { |t| t.reload.number }
   end
+
+  test "groups of the same size stay in order" do
+    @event.update!(table_size: 4)
+    studios = ('A'..'Z').map { |letter| Studio.create!(name: "Of Three #{letter}") }
+    studios.each { |studio| guests(3, studio: studio) }
+    post assign_tables_url
+    seated = Table.order(:row, :col).map(&:name)
+    assert_equal studios.map(&:name), seated & studios.map(&:name)
+  end
 end

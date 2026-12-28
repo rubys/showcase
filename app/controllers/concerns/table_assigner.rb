@@ -154,7 +154,7 @@ module TableAssigner
       people_per_table = (total_people.to_f / tables_needed).ceil
       
       # Sort groups by size (largest first) for better packing
-      component_groups.sort_by! { |g| -g[:size] }
+      component_groups.sort_by!.with_index { |g, i| [-g[:size], i] }
       
       # Mark all studios as assigned
       component_groups.each { |g| assigned_studios.add(g[:studio_id]) }
@@ -307,7 +307,7 @@ module TableAssigner
     end
     
     # Sort components: large first for better packing
-    component_groups.sort_by! { |cg| -cg[:size] }
+    component_groups.sort_by!.with_index { |cg, i| [-cg[:size], i] }
     
     # 3. Pack components sequentially using original algorithm
     current_table = []
@@ -841,7 +841,7 @@ module TableAssigner
     other_tables = people_groups.reject { |g| g[:studio_ids].include?(0) }
     
     # Sort by size (largest first) for better packing
-    other_tables.sort_by! { |g| -g[:size] }
+    other_tables.sort_by!.with_index { |g, i| [-g[:size], i] }
     
     consolidated = event_staff_tables.dup
     
@@ -895,7 +895,7 @@ module TableAssigner
     return [] if available_tables.empty? || remaining_seats <= 0
     
     # Sort by size for more efficient searching
-    sorted_tables = available_tables.sort_by { |t| t[:size] }
+    sorted_tables = available_tables.sort_by.with_index { |t, i| [t[:size], i] }
     
     # Use a more efficient greedy approach
     best_combination = []
@@ -1038,7 +1038,7 @@ module TableAssigner
     groups_by_coord_prefix.each do |prefix, groups|
       if prefix && groups.size > 1
         # Multi-table coordination group - keep them together
-        sorted_groups.concat(groups.sort_by { |g| g[:coordination_group] })
+        sorted_groups.concat(groups.sort_by.with_index { |g, i| [g[:coordination_group], i] })
       else
         # Single table or no coordination - add as-is
         sorted_groups.concat(groups)
@@ -1120,17 +1120,17 @@ module TableAssigner
     # 2. Packed components (packed_component_*)
     # 3. Event staff
     # 4. Individual studios
-    sorted_coord_groups = coordination_groups.sort_by do |coord_group, groups|
+    sorted_coord_groups = coordination_groups.sort_by.with_index do |(coord_group, groups), i|
       if coord_group&.start_with?('component_')
-        [0, -groups.sum { |g| g[:people].size }]  # Larger components first
+        [0, -groups.sum { |g| g[:people].size }, i]  # Larger components first
       elsif coord_group&.start_with?('packed_component_')
-        [1, -groups.sum { |g| g[:people].size }]
+        [1, -groups.sum { |g| g[:people].size }, i]
       elsif coord_group&.start_with?('event_staff')
-        [2, 0]
+        [2, 0, i]
       elsif coord_group&.start_with?('packed_studio_')
-        [3, -groups.sum { |g| g[:people].size }]
+        [3, -groups.sum { |g| g[:people].size }, i]
       else
-        [4, -groups.sum { |g| g[:people].size }]
+        [4, -groups.sum { |g| g[:people].size }, i]
       end
     end
     
@@ -1200,7 +1200,7 @@ module TableAssigner
     # This maintains visual grouping while being flexible about exact positioning
     
     # Sort groups by size (largest first)
-    sorted_groups = groups.sort_by { |g| -g[:people].size }
+    sorted_groups = groups.sort_by.with_index { |g, i| [-g[:people].size, i] }
     
     # Find a starting position that can accommodate the cluster
     start_row, start_col = find_next_available_position(positions, max_cols)
