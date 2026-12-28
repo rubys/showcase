@@ -111,4 +111,18 @@ class HeatFormTest < ActionDispatch::IntegrationTest
     assert_equal about(heat), about(save_form(heat))
     assert_equal ['None', 'Form Usual', 'Form Other'], css_select('#category-override option').map(&:text) if get(edit_heat_url(heat, primary: heat.entry.follow_id))
   end
+
+  test "a heat moves to the competition that's chosen, and the part for its level" do
+    one, two = %w[One Two].map.with_index do |name, i|
+      dance = Dance.create!(name: "Form #{name}", order: 970 + i, heat_length: 3)
+      part = Dance.create!(name: "Form #{name}", order: -970 - i, heat_length: 3)
+      [dance, part].each { |parent| Multi.create!(parent: parent, dance: @waltz) }
+      MultiLevel.create!(name: 'All', dance: part, start_level: 1, stop_level: Level.maximum(:id))
+      [dance, part]
+    end
+    heat = heat(dance: one.last, category: 'Multi')
+    assert_equal about(heat), about(save_form(heat))
+    changed = save_form(heat, dance_id: two.first.id)
+    assert_equal [two.last.id, 0], [changed.dance_id, changed.number]
+  end
 end

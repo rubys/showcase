@@ -452,7 +452,7 @@ class HeatsController < ApplicationController
     moved = @heat.dance_id != params[:heat][:dance_id].to_i || @heat.category != params[:heat][:category]
 
     # Reassign to correct split dance for multi-dances based on entry's level and couple type
-    dance = @heat.dance
+    dance = Dance.find_by(id: params[:heat][:dance_id]) || @heat.dance
     if dance.multi_children.any?
       all_dances = Dance.where(name: dance.name)
       multi_levels = MultiLevel.where(dance: all_dances).to_a
