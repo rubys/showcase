@@ -640,6 +640,7 @@ class EntriesController < ApplicationController
       return unless entry[:entries]
       shown = entry[:entries].keys.to_h { |category| [category, entry[:entries][category].keys.map(&:to_i)] }
       tally_entry(shown)
+      before = @entries.transform_values {|dances| dances.transform_values {|heats| heats.count {|heat| heat.number >= 0}}}
 
       dance_limit = Event.current.dance_limit
       dance_override = self.class.custom_limits?
@@ -658,7 +659,13 @@ class EntriesController < ApplicationController
           if wants != was
             # Check for dance limit violations using the new concern
             if dance_limit || dance_override
-              additional_heats = wants - was
+              # What the entry will have of those that count together
+              together = self.class.effective_category(category) == 'Open/Closed' ? %w(Closed Open) : [category]
+              additional_heats = together.sum do |kind|
+                there = before.dig(kind, dance.id) || 0
+                next there unless shown[kind]&.include? dance.id
+                entry[:entries][kind][dance.id.to_s].to_i + (new ? there : 0)
+              end
 
               # Check limit for both lead and follow if they are students
               violations = []

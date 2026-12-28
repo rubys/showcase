@@ -89,4 +89,32 @@ class HeatLimitsTest < ActionDispatch::IntegrationTest
     pages.each { |url| assert_includes listed(url), teacher.name }
     assert_select 'ul.info-box li', text: 'Only students have a limit', count: 0
   end
+
+  test "an entry's own heats count" do
+    @event.update!(dance_limit: 3)
+    person = both(3, 0)
+    entry = @entries.first
+    assert_equal 422, save_entry(entry, person, open: 4)
+    assert_equal 302, save_entry(entry, person, closed: 3)
+    # Those from before the limit can stay, or be fewer
+    @event.update!(dance_limit: 1)
+    assert_equal 302, save_entry(entry, person, open: 3)
+    assert_equal 302, save_entry(entry, person, open: 2)
+  end
+
+  test "open and closed heats count together where they're danced together" do
+    @event.update!(dance_limit: 3, heat_range_cat: 1)
+    person = both(1, 0)
+    assert_equal 422, save_entry(@entries.first, person, open: 2, closed: 2)
+    assert_equal 422, save_entry(@entries.first, person, closed: 3)
+    assert_equal 302, save_entry(@entries.first, person, open: 0, closed: 3)
+  end
+
+  test "heats that are added to an entry count with those it has" do
+    @event.update!(dance_limit: 3)
+    person = both(2, 0)
+    add = ->(count) { Event.current = nil; post entries_url, params: { entry: { primary: person.id, partner: @entries.first.follow_id, role: 'Leader', age: ages(:one).id, level: levels(:one).id, entries: { Open: { @dance.id => count } } } }; response.status }
+    assert_equal 422, add.(2)
+    assert_equal 302, add.(1)
+  end
 end
