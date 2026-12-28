@@ -392,19 +392,7 @@ class ScoresController < ApplicationController
 
     # Find unassigned heats (heats with no scores), excluding category-scored categories
     if assign_judges
-      # Get category IDs that use category scoring
-      category_scored_ids = event.student_judge_assignments ?
-        Category.where(use_category_scoring: true).pluck(:id) : []
-
-      # Build query to find heats with no scores
-      query = Heat.includes(:scores).where(category: ['Open', 'Closed'], scores: { id: nil })
-
-      # Exclude heats in category-scored categories
-      if category_scored_ids.any?
-        query = query.joins(:dance).where.not(dances: { closed_category_id: category_scored_ids })
-      end
-
-      unassigned = query.distinct.pluck(:number).select {|it| it > 0}
+      unassigned = unassigned_heats
     else
       unassigned = []
     end
@@ -1972,22 +1960,21 @@ class ScoresController < ApplicationController
 
       # Find unassigned heats, excluding category-scored categories
       if @assign_judges
-        # Get category IDs that use category scoring
-        category_scored_ids = event.student_judge_assignments ?
-          Category.where(use_category_scoring: true).pluck(:id) : []
-
-        # Build query to find heats with no scores
-        query = Heat.includes(:scores).where(category: ['Open', 'Closed'], scores: { id: nil })
-
-        # Exclude heats in category-scored categories
-        if category_scored_ids.any?
-          query = query.joins(:dance).where.not(dances: { closed_category_id: category_scored_ids })
-        end
-
-        @unassigned = query.distinct.pluck(:number).select {|it| it > 0}
+        @unassigned = unassigned_heats
       else
         @unassigned = []
       end
+    end
+
+    # The numbers of heats with couples that nobody is to judge
+    def unassigned_heats
+      heats = Heat.where.missing(:scores).where(category: ['Open', 'Closed'], number: 0.1..)
+
+      if Event.current.student_judge_assignments
+        heats = heats.includes(:entry, dance: { open_category: :extensions, closed_category: :extensions }).reject(&:category_scored?)
+      end
+
+      heats.map { |heat| heat.number.to_f }.uniq
     end
 
     # Use callbacks to share common setup or constraints between actions.

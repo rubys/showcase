@@ -76,6 +76,11 @@ class Heat < ApplicationRecord
     extensions.reverse.find { |ext| number >= ext.start_heat } || cat
   end
 
+  # Whether judges score its students once for the whole category, and not in each heat
+  def category_scored?
+    !!(Event.current.student_judge_assignments && dance_category&.use_category_scoring)
+  end
+
   # What to call heats of several dances danced together: the first category found, as a dance may be
   # in none, or else the first dance.
   def self.shared_name(heats)
