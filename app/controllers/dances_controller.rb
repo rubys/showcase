@@ -157,7 +157,10 @@ class DancesController < ApplicationController
   def agenda
     @solo = Solo.find(params[:solo_id]) if params[:solo_id].present?
 
-    if (@solo&.category_override_id || Category.where(routines: true).any?) && !Event.current.agenda_based_entries?
+    # What the menu is for, as solos and heats each have their own
+    @heat = Heat.new unless params[:solo]
+
+    if params[:solo] && (@solo&.category_override_id || Category.where(routines: true).any?) && !Event.current.agenda_based_entries?
       @overrides = routine_categories(@dance, @solo)
     else
       @categories = params[:solo] ? solo_dance_categories(@dance, @solo) : dance_categories(@dance)

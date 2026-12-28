@@ -161,4 +161,19 @@ class HeatFormTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_select '#heat-form input[name=return-to][value=?]', '/heats?cat=x'
   end
+
+  test "a heat can be put in a category of another dance" do
+    @event.update!(agenda_based_entries: true)
+    %w[One Two].each_with_index do |name, i|
+      category = Category.create!(name: "Form #{name}", order: 960 + i)
+      i == 0 ? @tango.update!(closed_category: category) : Dance.create!(name: @tango.name, order: -960, closed_category: category)
+    end
+    Category.create!(name: 'Form Routines', order: 970, routines: true)
+    [true, false].each do |by_agenda|
+      @event.update!(agenda_based_entries: by_agenda)
+      post agenda_dances_url, params: { id: @tango.id, solo: false }, as: :json, headers: { Accept: 'text/vnd.turbo-stream.html' }
+      assert_includes response.body, 'name="heat[dance_id]"'
+      assert_equal ['Form One', 'Form Two'], response.body.scan(/<option[^>]*>([^<]*)/).flatten
+    end
+  end
 end
