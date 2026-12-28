@@ -1983,6 +1983,18 @@ class ScoresControllerTest < ActionDispatch::IntegrationTest
   # These tests ensure the "Start Heat" button appears correctly in emcee mode
   # and prevent regressions where @style gets overridden for scrutineering dances
 
+  test "the emcee is given a dance's songs in the order they were put in" do
+    @dance.songs.destroy_all
+    Song.create!(dance: @dance, title: "Added first, moved to second", order: 1002)
+    Song.create!(dance: @dance, title: "Added second, moved to first", order: 1001)
+    turn = Heat.where(dance: @dance).distinct.order(:number).pluck(:number).index(@test_heat.number)
+
+    get judge_heat_path(@judge, @test_heat.number, style: 'emcee')
+
+    assert_response :success
+    assert_select "h1 div", text: turn.even? ? "Added second, moved to first" : "Added first, moved to second"
+  end
+
   test "start heat button appears in emcee mode for regular heats" do
     # Set event current heat to something different
     @event.update!(current_heat: 999)

@@ -928,7 +928,8 @@ class ScoresController < ApplicationController
 
     if @style == 'emcee' and @heat.dance.songs.length > 0
       index = Heat.joins(:entry).where(dance_id: @heat.dance_id).distinct.order(:number).pluck(:number).index(@heat.number)
-      @song = @heat.dance.songs[index % @heat.dance.songs.length]
+      songs = @heat.dance.songs.ordered.to_a
+      @song = songs[index % songs.length]
     end
 
     @layout = 'mx-0 px-5'
