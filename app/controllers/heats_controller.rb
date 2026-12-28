@@ -436,7 +436,12 @@ class HeatsController < ApplicationController
     replace = find_or_create_entry(params[:heat])
 
     @heat.entry = replace
-    @heat.number = 0
+
+    # Without a number it would be nowhere on the agenda
+    params[:heat][:number] = 0 if params[:heat][:number].to_s.blank? && params[:heat].key?(:number)
+
+    # Another dance is another heat, which has no place yet
+    moved = @heat.dance_id != params[:heat][:dance_id].to_i || @heat.category != params[:heat][:category]
 
     # Reassign to correct split dance for multi-dances based on entry's level and couple type
     dance = @heat.dance
@@ -453,17 +458,18 @@ class HeatsController < ApplicationController
     end
 
     if Event.current.agenda_based_entries? and params[:heat][:number].to_i != 0
-      heat = Heat.find_by(number: params[:heat][:number].to_i)
-      category = heat&.dance_category
+      category = Heat.find_by(number: params[:heat][:number].to_f)&.base_dance_category
       if category&.routines == true
         dance = Dance.find(params[:heat][:dance_id])
-        dance = Dance.where(name: dance.name).find {|dance| dance.freestyle_category == category}
+        dance = [dance, *Dance.where(name: dance.name)].find do |dance|
+          Heat.new(entry: replace, dance: dance, category: params[:heat][:category]).base_dance_category == category
+        end
         params[:heat][:dance_id] = dance.id if dance
       end
     end
 
-    if @heat.dance_id != params[:heat][:dance_id].to_i or @heat.category != params[:heat][:category]
-      params[:heat].delete(:number)
+    if moved
+      params[:heat][:number] = 0
       dance_limit = Event.current.dance_limit
       if dance_limit
         @heat.dance_id = params[:heat][:dance_id].to_i

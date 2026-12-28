@@ -14,7 +14,7 @@
   <div class="mx-auto w-full mb-8 text-center">
     <%= render partial: 'entries/box', locals: {form: form} %>
 
-    <% if heat.id and params[:primary] and heat.number >= 0 %>
+    <% if heat.id and heat.number >= 0 %>
     <div class="my-5">
       <%= form.label :number, 'Heat number' %>
       <%= form.text_field :number, pattern: '^\s*\d+(\.\d+|\d+_)?\s*$',
