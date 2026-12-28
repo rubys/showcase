@@ -40,6 +40,21 @@ class SongsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to song_url(@song)
   end
 
+  test "a title that can't be used is said to be so" do
+    other = Song.create!(dance: @song.dance, title: "Another", order: 9)
+
+    ["", other.title].each do |title|
+      patch song_url(@song), params: { song: { title: title } }
+      assert_response :unprocessable_content
+      assert_select "#error_explanation li"
+      assert_select "select#song_dance_id option[selected]", text: @song.dance.name
+
+      post songs_url, params: { song: { title: title, dance_id: @song.dance_id } }
+      assert_response :unprocessable_content
+      assert_select "#error_explanation li"
+    end
+  end
+
   test "should destroy song" do
     dance = @song.dance
 

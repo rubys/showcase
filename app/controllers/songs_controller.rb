@@ -1,5 +1,6 @@
 class SongsController < ApplicationController
   before_action :set_song, only: %i[ show edit update destroy ]
+  before_action :set_dances, only: %i[ new create edit update ]
 
   include ActiveStorage::SetCurrent
 
@@ -15,12 +16,10 @@ class SongsController < ApplicationController
   # GET /songs/new
   def new
     @song = Song.new
-    @dances = Dance.by_name.all.map {|dance| [dance.name, dance.id]}
   end
 
   # GET /songs/1/edit
   def edit
-    @dances = Dance.by_name.all.map {|dance| [dance.name, dance.id]}
   end
 
   # POST /songs or /songs.json
@@ -145,6 +144,11 @@ class SongsController < ApplicationController
     # Use callbacks to share common setup or constraints between actions.
     def set_song
       @song = Song.find(params[:id])
+    end
+
+    # The form's list of dances, which it needs again when a song can't be saved.
+    def set_dances
+      @dances = Dance.by_name.all.map {|dance| [dance.name, dance.id]}
     end
 
     # Only allow a list of trusted parameters through.
