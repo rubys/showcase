@@ -27,7 +27,7 @@ class RecordingsController < ApplicationController
       @dance = '-'
       @scores = []
     else
-      if @subjects.first.dance_id == @subjects.last.dance_id
+      if @subjects.map(&:dance_id).uniq.one?
         @dance = "#{@subjects.first.category} #{@subjects.first.dance.name}"
       else
         @dance = "#{@subjects.first.category} #{Heat.shared_name(@subjects)}"
@@ -70,10 +70,7 @@ class RecordingsController < ApplicationController
         dance: [:open_category, :closed_category, :multi_category, {solo_category: :extensions}],
         entry: %i[lead follow],
         solo: %i[category_override]
-      )
-    agenda = heats.group_by(&:dance_category).
-      sort_by {|category, heats| [category&.order || 0, heats.map(&:number).min]}
-    heats = agenda.to_h.values.flatten
+      ).to_a.sort_by(&:number)
 
     # The current heat stays even if it's a solo this judge doesn't review (opened directly), so
     # that navigation can step to the heats on either side of it. Fractional heat numbers are

@@ -106,6 +106,31 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'h1', /Final\s+1 of 2:\s+Waltz/
   end
 
+  test "heats follow each other by number, whatever the order of their categories" do
+    Heat.update_all('number = -number')
+    Category.where(id: [categories(:one).id, categories(:two).id]).each_with_index { |category, i| category.update!(order: 100 - i) }
+    first, second, third = [categories(:one), categories(:two), categories(:one)].each_with_index.map do |category, i|
+      dance = Dance.create!(name: "Step #{i}", order: 9000 + i, open_category: category, closed_category: category)
+      Heat.create!(number: i + 1, entry: entries(:one), dance: dance, category: 'Closed')
+    end
+
+    get recording_heat_url(judge: people(:Judy).id, heat: second.number)
+
+    assert_equal recording_heat_path(judge: people(:Judy).id, heat: first.number), css_select('a[rel=prev]').first['href']
+    assert_equal recording_heat_path(judge: people(:Judy).id, heat: third.number), css_select('a[rel=next]').first['href']
+    # And back to the list they were chosen from
+    assert_equal judge_heatlist_path(judge: people(:Judy).id, style: 'recordings', anchor: "heat_#{second.id}"), css_select('a[rel=up]').first['href']
+  end
+
+  test "a heat of several dances isn't named after one of them" do
+    waltz, tango = %w[Aa Bb].map.with_index { |name, i| Dance.create!(name: "#{name} Shared", order: 9000 + i, open_category: categories(:one)) }
+    [waltz, tango, waltz].each { |dance| Heat.create!(number: 77, entry: entries(:one), dance: dance, category: 'Open') }
+
+    get recording_heat_url(judge: people(:Judy).id, heat: 77)
+
+    assert_select 'h1', /Heat 77:\s+Open #{categories(:one).name}/
+  end
+
   private
 
   def upload
