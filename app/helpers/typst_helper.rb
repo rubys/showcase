@@ -8,7 +8,7 @@
 module TypstHelper
   TYPST = Rails.root.join('app/typst')
 
-  # images: others that the template uses, from public. font: what the event chose
+  # images: others that the template uses, from public unless it's a full path. font: what the event chose
   # for its headings, as CSS has it.
   def typst_bundle(template, data, images: [], font: nil)
     data = {
@@ -27,7 +27,7 @@ module TypstHelper
 
     TYPST.glob('fonts/*.ttf').each { |font| files[font.basename.to_s] = font.binread }
 
-    images.each { |image| files[image] = Rails.public_path.join(image).binread }
+    images.each { |image| files[File.basename(image)] = Rails.public_path.join(image).binread }
 
     data[:heading_font] = typst_font(font)
     Rails.public_path.glob("fonts/*.ttf").each do |file|

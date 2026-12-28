@@ -59,6 +59,13 @@
 // A long name can go onto another line after a comma or slash without a space.
 #let breakable(name) = if name.len() > 18 { name.replace(regex("[,/]"), it => it.text + "\u{200b}") } else { name }
 
+// On one line of this width, smaller if that's what it takes.
+#let fitted(width, size, ..style, body) = context {
+  let sized(size) = text(size, ..style, box(body))
+  let needed = measure(sized(size)).width
+  sized(if needed > width { size * (width / needed) } else { size })
+}
+
 // A table's heading, and its totals.
 #let head(..cells) = table.header(..cells.pos().map(cell => table.cell(
   inset: (x: 5pt, top: 3pt, bottom: 5pt), stroke: (bottom: 0.6pt + muted), text(fill: muted, weight: "bold", 0.9em, cell))))

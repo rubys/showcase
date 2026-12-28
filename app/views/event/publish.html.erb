@@ -62,12 +62,12 @@
   <li class=""><%= link_to "Individual Heat Sheets", heats_people_path(as_pdf(typst: true)), class: "btn-pale-orange w-60" %>
 
   <% if @event.backnums %>
-  <li class=""><%= link_to "Back Numbers", back_numbers_people_path(as_pdf), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Back Numbers", back_numbers_people_path(as_pdf(typst: true)), class: "btn-pale-orange w-60" %>
   <% else %>
   <li class=""><a role="link" aria-disabled="true" class="btn-pale-orange w-60 btn-disabled">Back Numbers</a>
   <% end %>
 
-  <li class=""><%= link_to "Labels", labels_people_path(as_pdf), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Labels", labels_people_path(as_pdf(typst: true)), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Guest Passes", guest_passes_people_path(as_pdf), class: "btn-pale-orange w-60" %>
   <% if Table.any? %>
   <li class=""><%= link_to "Table List", list_tables_path(as_pdf), class: "btn-pale-orange w-60" %>

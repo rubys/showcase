@@ -391,8 +391,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render layout: false }
       format.pdf do
-        render_as_pdf basename: "labels"
+        render_as_pdf basename: "labels", typst: 'people/labels'
       end
+      format.typst { render 'people/labels' }
     end
   end
 
@@ -418,8 +419,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render layout: false }
       format.pdf do
-        render_as_pdf basename: "back-numbers"
+        render_as_pdf basename: "back-numbers", typst: 'people/back_numbers'
       end
+      format.typst { render 'people/back_numbers' }
     end
   end
 
