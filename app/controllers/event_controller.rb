@@ -402,6 +402,20 @@ class EventController < ApplicationController
         end
       end
 
+      # for all that a student danced in a category
+      judge.scores.category_scores.includes(person: [:studio, :level]).each do |score|
+        next unless score.person
+        sheet << {
+          **headers.to_h {|name| [name, nil]},
+          'Back #' => score.person.back,
+          'Student' => score.person.name,
+          'Dance' => Category.find_by(id: score.actual_category_id)&.name,
+          'Level' => score.person.level&.name,
+          'Studio' => score.person.studio&.name,
+          'Score' => score.display_value
+        }
+      end
+
       @sheets[judge.display_name] = sheet
     end
   end

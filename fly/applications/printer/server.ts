@@ -293,6 +293,8 @@ const server = Bun.serve({
           const ws = XLSX.utils.json_to_sheet(sheet as any[])
           XLSX.utils.book_append_sheet(wb, ws, name)
         }
+        // a workbook without any can't be written
+        if (wb.SheetNames.length === 0) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([]), 'Empty')
 
         url.pathname = url.pathname.slice(0, -4) + 'xlsx'
         console.log(`${chalk.green.bold('Responding')} ${chalk.black('with ' + url.href)}`)

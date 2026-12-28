@@ -53,4 +53,12 @@ class ExportsTest < ActionDispatch::IntegrationTest
     assert_equal ['1 / - / 2'], mine.select { |row| row['Heat'] == 800 }.map { |row| row['Score'] }
     assert_equal 2, mine.length
   end
+
+  test "scores for all that a student danced in a category" do
+    category = Category.first
+    Score.create! judge: @judge, heat_id: -category.id, person: people(:Kathryn), value: 'B'
+    row = sheets(judge_json_url)['Jo Marks'].sole
+    assert_equal [nil, people(:Kathryn).name, category.name, 'B'], row.values_at('Heat', 'Student', 'Dance', 'Score')
+    assert_equal 'Score', row.keys.last
+  end
 end
