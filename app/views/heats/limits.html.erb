@@ -13,7 +13,7 @@
 <% end %>
 <li>Limits count total heats on the floor (Lead + Follow combined)</li>
 <% if @dance_limits.any? { |d| d[:is_custom] } %>
-<li>Some dances have custom limits that override the default of <%= @overall_limit %> heats</li>
+<li>Some dances have custom limits that override the default of <%= @overall_limit || '∞' %> heats</li>
 <% end %>
 <li>Violations occur when a person's total heats exceed their limit for any dance<% unless Event.current.heat_range_cat == 1 || !(Event.current.include_open && Event.current.include_closed) %>/category combination<% end %></li>
 </ul>

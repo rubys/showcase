@@ -29,4 +29,11 @@ class HeatLimitsTest < ActionDispatch::IntegrationTest
     assert_equal 80, rows.length
     assert_equal rows.sort, rows
   end
+
+  test "says what the limit is if only some dances have one" do
+    @event.update!(dance_limit: nil)
+    @dance.update!(limit: 1)
+    get limits_heats_url
+    assert_select 'ul.info-box li', 'Some dances have custom limits that override the default of ∞ heats'
+  end
 end
