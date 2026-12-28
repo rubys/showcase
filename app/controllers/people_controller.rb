@@ -1,6 +1,7 @@
 class PeopleController < ApplicationController
   include Printable
   include Retriable
+  include JudgeAssignment
 
   # A column in the per-dance score tally on a person's page: the heading to
   # print, the [category, value] key its counts are stored under, and whether
@@ -830,185 +831,17 @@ class PeopleController < ApplicationController
   end
 
   def assign_judges
-    delete_judge_assignments_in_unscored_heats
+    judges = judges_present
 
-    unless Person.includes(:judge).where(type: 'Judge').all.any?(&:present?)
+    if judges.empty?
       redirect_to person_path(params[:id]), alert: "No judges are marked as present."
       return
     end
 
-    @event = Event.current
-    judges = Person.includes(:judge).where(type: 'Judge').
-      select {|person| person.present?}.map(&:id).shuffle
-
-    # Unified assignment: handle both category scoring and per-heat scoring
-
-    # 1. Handle category scoring for enabled categories (both event and category flags set)
-    if @event.student_judge_assignments
-      category_scoring_categories = Category.where(use_category_scoring: true).order(:order)
-
-      if category_scoring_categories.any?
-        # Clear existing category score assignments
-        Score.category_scores.destroy_all
-
-        # Perform category assignment
-        assignment_results = assign_categories_to_judges_with_variety(category_scoring_categories, judges)
-        generate_category_scores(assignment_results)
-      end
-    end
-
-    # 2. Handle traditional per-heat scoring for all other heats
-    #    Exclude heats in categories that use category scoring
-    category_scored_ids = @event.student_judge_assignments ?
-      Category.where(use_category_scoring: true).pluck(:id) : []
-
-    scored = Score.joins(:heat).distinct.where.not(heats: {number: ...0}).pluck(:number)
-
-    if ENV['RAILS_APP_DB'] == '2024-glenview'
-      # Exclude heats in categories that use category scoring
-      query = Heat.where.not(number: scored).where.not(number: ...0).where.not(category: "Solo")
-      if category_scored_ids.any?
-        query = query.joins(:dance).where.not(dances: { closed_category_id: category_scored_ids })
-      end
-      unscored = query.order(:number).pluck(:number, :id)
-
-      counts = unscored.group_by(&:first).map {|number, heats| [number, heats.length]}.to_h
-
-      limits = counts.map {|number, count|
-        if count <= 11
-          [number, 0]
-        elsif count <= 15
-          [number, 1]
-        elsif count <= 17
-          [number, 2]
-        else
-          [number, 3]
-        end
-      }.to_h
-
-      current = 0
-      count = 0
-
-      queue = []
-      retry_transaction do
-        unscored.each do |number, heat_id|
-          queue = judges.dup if queue.empty?
-          judge = queue.pop
-
-          if judge == 142
-            if current != number
-              current = number
-              count = 0
-            end
-
-            if count >= limits[number]
-              queue = judges.dup if queue.empty?
-              judge = queue.pop
-            else
-              count += 1
-            end
-          end
-
-          Score.create! heat_id: heat_id, judge_id: judge
-        end
-      end
-
-    else
-      # Exclude heats in categories that use category scoring
-      query = Heat.where.not(number: scored).where.not(number: ...0).where.not(category: "Solo")
-      if category_scored_ids.any?
-        query = query.joins(:dance).where.not(dances: { closed_category_id: category_scored_ids })
-      end
-      unscored = query.order(:number).pluck(:id)
-
-      # Generate agenda for consistent ballroom assignments
-      # This is needed for both category-level overrides and rotating ballrooms (3+)
-      @include_times = true  # Override for admin view
-      generate_agenda unless @agenda
-
-      if Category.where.not(ballrooms: nil).any?
-        cat_ballrooms = Category.pluck(:name, :ballrooms).to_h
-        heat_ballrooms = @agenda.map {|cat, heats|
-          [cat, heats.map {|heat, ballrooms| [heat, cat_ballrooms[cat] || @event.ballrooms]}]
-        }.to_h.values.flatten(1).to_h
-      else
-        heat_ballrooms = {}
-      end
-
-      # Build lookup from heat_id to ballroom from the agenda
-      @agenda_ballrooms = {}
-      @agenda.each do |_category, heats_by_number|
-        heats_by_number.each do |_number, rooms|
-          next unless rooms.is_a?(Hash)
-          rooms.each do |ballroom, heats|
-            heats.each { |heat| @agenda_ballrooms[heat.id] = ballroom }
-          end
-        end
-      end
-
-      if @event.ballrooms > 1 || heat_ballrooms.any?
-        # Build eligibility dynamically based on number of ballrooms
-        num_rooms = case @event.ballrooms
-                    when 1 then 1
-                    when 2 then 2
-                    when 3, 4 then 2
-                    when 5 then 3
-                    when 6 then 4
-                    else 2
-                    end
-
-        eligable = {}
-        num_rooms.times do |i|
-          room = ('A'.ord + i).chr.to_sym
-          # Judge is eligible if their ballroom is 'Both' (or nil) or matches this room
-          eligable[room] = judges.select do |judge|
-            judge_ballroom = Person.find(judge).judge&.ballroom
-            judge_ballroom.nil? || judge_ballroom == 'Both' || judge_ballroom == room.to_s
-          end
-        end
-      end
-
-      judge_dancers = Person.where(type: 'Judge').where.not(exclude_id: nil).pluck(:id, :exclude_id).to_h
-      if judge_dancers.any?
-        @include_times = true  # Override for admin view
-        generate_agenda
-        dancers = @heats.map {|number, heats| [number.to_f, heats.map {|heat| [heat.entry.lead_id, heat.entry.follow_id]}.flatten]}.to_h
-      end
-
-      counts = judges.map {|id| [id, 0]}.to_h
-      queue = []
-      # Exclude heats in categories that use category scoring
-      query = Heat.where.not(number: scored).where.not(number: ...0).where.not(category: "Solo")
-      if category_scored_ids.any?
-        query = query.joins(:dance).where.not(dances: { closed_category_id: category_scored_ids })
-      end
-      unscored = query.order(:number).group_by(&:number)
-      splittable = Judge.where.not(ballroom: 'Both').any? && eligable&.values&.all? { |v| !v.empty? }
-
-      Score.transaction do
-        unscored.each do |number, heats|
-          ballrooms = splittable ? (heat_ballrooms[heats.first.number] || @event.ballrooms) : 1
-          if ballrooms > 1
-            # Use pre-computed agenda ballrooms for consistent assignments
-            rooms_hash = heats.group_by { |heat| @agenda_ballrooms[heat.id] || 'A' }
-            rooms_hash.each do |room, room_heats|
-              room_heats.each do |heat|
-                judge = counts.sort_by(&:last).find {|id, count| eligable[room.to_sym].include? id}.first
-                counts[judge] += 1
-                redo if judge_dancers.include?(judge) and dancers[number.to_f].include?(judge_dancers[judge])
-                Score.create! heat_id: heat.id, judge_id: judge
-              end
-            end
-          else
-            heats.each do |heat|
-              queue = judges.dup if queue.empty?
-              judge = queue.pop
-              redo if judge_dancers.include?(judge) and dancers[number].include?(judge_dancers[judge])
-              Score.create! heat_id: heat.id, judge_id: judge
-            end
-          end
-        end
-      end
+    retry_transaction do
+      delete_judge_assignments_in_unscored_heats
+      assign_categories_to_judges(judges) if Event.current.student_judge_assignments
+      assign_heats_to_judges(judges)
     end
 
     # Simple confirmation message for MVP
@@ -1017,7 +850,7 @@ class PeopleController < ApplicationController
   end
 
   def reset_assignments
-    delete_judge_assignments_in_unscored_heats
+    retry_transaction { delete_judge_assignments_in_unscored_heats }
 
     redirect_to person_path(params[:id]), :notice => "Assignments cleared"
   end
@@ -1396,155 +1229,4 @@ class PeopleController < ApplicationController
         or(Heat.joins(:entry).where(entry: {lead_id: @person.id}))
     end
 
-    def delete_judge_assignments_in_unscored_heats
-      retry_transaction do
-        # find heats that have scores with one or more of: a value, comments, good, or bad
-        completed = Heat.joins(:scores)
-          .where.not(scores: { value: nil, comments: nil, good: nil, bad: nil })
-          .pluck(:number).uniq
-
-        # delete scores that have no value, comments, good, or bad (i.e., are judge assignments)
-        # and are not in completed heats
-        Score.joins(:heat)
-          .where(value: nil, comments: nil, good: nil, bad: nil)
-          .where.not(heats: { number: completed })
-          .delete_all
-
-        # Use SQL to check for blank comments (NULL or only whitespace) using TRIM
-        Score.joins(:heat)
-          .where(value: nil, good: nil, bad: nil)
-          .where("TRIM(COALESCE(comments, '')) = ''")
-          .where.not(heats: { number: completed })
-          .delete_all
-      end
-    end
-
-    # Helper methods for student judge assignment by category
-
-    def assign_categories_to_judges_with_variety(categories, judge_ids)
-      # Track judge assignments for variety
-      student_judge_history = Hash.new { |h, k| h[k] = [] }
-      results = {}
-
-      categories.each do |category|
-        units = build_category_assignment_units(category)
-        units.sort_by! { |u| -u[:heat_count] }
-
-        judge_loads = judge_ids.index_with do |id|
-          { student_count: 0, heat_count: 0, units: [] }
-        end
-
-        units.each do |unit|
-          best_judge_id = judge_ids.min_by do |judge_id|
-            heat_score = judge_loads[judge_id][:heat_count]
-            repeat_count = unit[:students].count { |sid| student_judge_history[sid].include?(judge_id) }
-            variety_penalty = repeat_count * 1000
-
-            heat_score + variety_penalty
-          end
-
-          judge_loads[best_judge_id][:student_count] += unit[:student_count]
-          judge_loads[best_judge_id][:heat_count] += unit[:heat_count]
-          judge_loads[best_judge_id][:units] << unit
-
-          unit[:students].each do |student_id|
-            student_judge_history[student_id] << best_judge_id
-          end
-        end
-
-        results[category.id] = judge_loads
-      end
-
-      results
-    end
-
-    def build_category_assignment_units(category)
-      student_ids = Person.where(type: 'Student').pluck(:id)
-
-      heats = Heat.where(number: 1.., category: 'Closed')
-        .joins(:entry, :dance)
-        .where(dances: { closed_category_id: category.id })
-        .where('entries.lead_id IN (?) OR entries.follow_id IN (?)', student_ids, student_ids)
-
-      student_partnerships = Hash.new { |h, k| h[k] = Set.new }
-      student_heat_count = Hash.new(0)
-
-      heats.each do |heat|
-        lead_id = heat.entry.lead_id
-        follow_id = heat.entry.follow_id
-
-        lead_is_student = student_ids.include?(lead_id)
-        follow_is_student = student_ids.include?(follow_id)
-
-        if lead_is_student
-          student_heat_count[lead_id] += 1
-          if follow_is_student
-            student_partnerships[lead_id].add(follow_id)
-            student_partnerships[follow_id].add(lead_id)
-          end
-        end
-
-        student_heat_count[follow_id] += 1 if follow_is_student
-      end
-
-      groups = find_connected_components(student_partnerships, student_heat_count.keys)
-
-      groups.map do |student_ids|
-        {
-          students: student_ids,
-          student_count: student_ids.count,
-          heat_count: student_ids.sum { |id| student_heat_count[id] }
-        }
-      end
-    end
-
-    def find_connected_components(partnerships, all_student_ids)
-      groups = []
-      visited = Set.new
-
-      partnerships.keys.each do |student_id|
-        next if visited.include?(student_id)
-
-        group = Set.new
-        queue = [student_id]
-
-        while queue.any?
-          current = queue.shift
-          next if visited.include?(current)
-
-          visited.add(current)
-          group.add(current)
-
-          partnerships[current].each do |partner_id|
-            queue.push(partner_id) unless visited.include?(partner_id)
-          end
-        end
-
-        groups << group.to_a if group.any?
-      end
-
-      all_student_ids.each do |student_id|
-        groups << [student_id] unless visited.include?(student_id)
-      end
-
-      groups
-    end
-
-    def generate_category_scores(assignment_results)
-      Score.transaction do
-        assignment_results.each do |category_id, judge_loads|
-          judge_loads.each do |judge_id, load|
-            load[:units].each do |unit|
-              unit[:students].each do |student_id|
-                Score.find_or_create_by!(
-                  heat_id: -category_id,
-                  judge_id: judge_id,
-                  person_id: student_id
-                )
-              end
-            end
-          end
-        end
-      end
-    end
 end
