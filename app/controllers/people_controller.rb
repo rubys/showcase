@@ -55,8 +55,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render 'people/scores' }
       format.pdf do
-        render_as_pdf basename: "scores"
+        render_as_pdf basename: "scores", typst: 'people/scores'
       end
+      format.typst { render 'people/scores' }
     end
   end
 
@@ -68,8 +69,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render 'people/scores' }
       format.pdf do
-        render_as_pdf basename: "#{@person.name.gsub(/\W+/, '-')}-scores"
+        render_as_pdf basename: "#{@person.name.gsub(/\W+/, '-')}-scores", typst: 'people/scores'
       end
+      format.typst { render 'people/scores' }
     end
   end
 

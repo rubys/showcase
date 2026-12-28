@@ -90,7 +90,7 @@ class StudiosController < ApplicationController
   end
 
   def scores
-    @people = @studio.people
+    @people = @studio.people.by_name
     score_sheets
 
     @event ||= Event.current
@@ -108,8 +108,9 @@ class StudiosController < ApplicationController
     respond_to do |format|
       format.html { render 'people/scores' }
       format.pdf do
-        render_as_pdf basename: "#{@studio.name}-scores", concat: results
+        render_as_pdf basename: "#{@studio.name}-scores", concat: results, typst: ('people/scores' if results.empty?)
       end
+      format.typst { render 'people/scores' }
     end
   end
 

@@ -41,7 +41,7 @@
   <% end %>
   <% end %>
   <% unless scores.empty? %>
-  <%= link_to 'Scores', scores_person_path(person, as_pdf(tagged: true)), class: "btn-pale-orange" %>
+  <%= link_to 'Scores', scores_person_path(person, as_pdf(tagged: true, typst: true)), class: "btn-pale-orange" %>
   <% end %>
   <% end %>
 </div>

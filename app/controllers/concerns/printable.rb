@@ -1356,7 +1356,7 @@ module Printable
   def score_sheets
     @judges = Person.where(type: 'Judge').by_name
     @people ||= Person.joins(:studio).where(type: 'Student').order('studios.name, name')
-    @heats = Heat.includes(:scores, :dance, entry: [:level, :age, :lead, :follow]).all.order(:number)
+    @heats = Heat.includes(:dance, scores: :judge, solo: { formations: :person }, entry: [:level, :age, :lead, :follow]).all.order(:number)
     @formations = Formation.joins(solo: :heat).where(on_floor: true).pluck(:person_id, :number)
     @layout = 'mx-0 px-5'
     @nologo = true
