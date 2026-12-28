@@ -178,7 +178,7 @@ class DancesController < ApplicationController
     @people_with_heats = self.class.people_with_heats_for_dance(@dance)
 
     # Sort by total count (descending), then by person name
-    @people_with_heats.sort_by! { |item| [-item[:total_count], item[:person].name] }
+    @people_with_heats.sort_by! { |item| [-item[:total_count], item[:person].name, item[:category], item[:person].id] }
 
     # Get dance limit information
     @dance_limit = @dance.effective_limit

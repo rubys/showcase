@@ -645,7 +645,7 @@ class HeatsController < ApplicationController
     @violations = self.class.find_all_violations
 
     # Sort violations by excess (highest first), then by count, then by person name
-    @violations.sort_by! { |v| [-v[:excess], -v[:count], v[:person], v[:dance]] }
+    @violations.sort_by! { |v| [-v[:excess], -v[:count], v[:person], v[:dance], v[:category], v[:person_id], v[:dance_id]] }
 
     # Build dance limits list for display
     @dance_limits = Dance.all.order(:name).map do |dance|
