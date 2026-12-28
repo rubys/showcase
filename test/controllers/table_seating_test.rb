@@ -99,4 +99,18 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     assert_equal 3, locked.reload.number
     assert_equal [1, 3, 2, 4], Table.order(Arel.sql('row IS NULL, row, col')).pluck(:number)
   end
+
+  test "resetting an option's tables leaves people at the locked ones" do
+    package = Billable.create!(type: 'Guest', name: 'With Dinner', price: 1)
+    PackageInclude.create!(package: package, option: @option)
+    kept, gone = guests(2, package: package)
+    locked = table(1, option: @option, locked: true)
+    choose(kept, table: locked)
+    choose(gone, table: table(2, option: @option))
+    delete reset_tables_url(option_id: @option.id)
+    assert_equal 'All unlocked tables have been deleted.', flash[:notice]
+    assert_equal [locked], Table.where(option: @option).to_a
+    assert_equal [kept], locked.person_options.map(&:person)
+    assert_empty PersonOption.where(person: gone)
+  end
 end

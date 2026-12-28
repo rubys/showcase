@@ -584,8 +584,9 @@ class TablesController < ApplicationController
 
   def reset
     if @option
-      # For option tables, clean up PersonOption records
-      PersonOption.where(option_id: @option.id).find_each do |person_option|
+      # For option tables, clean up PersonOption records, other than for those at locked tables
+      unlocked_table_ids = Table.where(option_id: @option.id, locked: false).pluck(:id)
+      PersonOption.where(option_id: @option.id, table_id: [nil, *unlocked_table_ids]).find_each do |person_option|
         PersonOption.cleanup_if_only_from_package(person_option)
       end
     end
