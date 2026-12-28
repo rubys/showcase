@@ -1,3 +1,5 @@
+<%# each studio may have its own prices %>
+<% @cost, @pcost = invoice.values_at(:cost, :pcost) if invoice[:cost] %>
 <div class="mb-4">
   <h2 class="font-bold text-center text-4xl"><%= @event.name %></h2>
 

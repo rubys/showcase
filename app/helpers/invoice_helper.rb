@@ -18,6 +18,9 @@ module InvoiceHelper
 
   # One studio's, instructor's or student's invoice.
   def invoice_data(studio, invoice)
+    # each studio may have its own prices
+    @cost, @pcost = invoice.values_at(:cost, :pcost)
+
     {
       title: (@instructor ? @instructor.display_name : studio.name),
       studio: studio.name,

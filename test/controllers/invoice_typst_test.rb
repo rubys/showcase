@@ -65,6 +65,22 @@ class InvoiceTypstTest < ActionDispatch::IntegrationTest
     data_for instructor_invoice_person_url(people(:Arthur), format: :typst)
   end
 
+  test "each studio's entries have its own prices when all are printed together" do
+    Event.current.update! heat_cost: 20
+    studios(:one).update! heat_cost: 33
+    alone = data_for(invoice_studio_url(studios(:one), format: :typst))['invoices'].first
+    amounts = alone['entries'].flat_map { |entries| entries['rows'].map { |row| row['amount'] } }
+    assert_includes amounts, '33.00'
+
+    together = data_for(invoices_studios_url(format: :typst))['invoices'].find { |invoice| invoice['title'] == studios(:one).name }
+    assert_equal alone, together
+
+    get invoice_studio_url(studios(:one))
+    prices = entry_prices
+    get invoices_studios_url
+    assert_equal prices, entry_prices.each_cons(prices.length).find { |list| list == prices }
+  end
+
   test "makes the PDF with Typst when asked to" do
     skip "Typst isn't installed" unless system('typst', '--version')
 

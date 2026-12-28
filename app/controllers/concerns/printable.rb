@@ -1302,6 +1302,8 @@ module Printable
         other_charges: other_charges,
 
         dances: @dances,
+        cost: @cost,
+        pcost: @pcost,
 
         entries: Entry.where(id: entries.map(&:id)).
           order(:level_id, :age_id).
