@@ -4,6 +4,7 @@ import path from 'path'
 export default defineConfig({
   resolve: {
     alias: {
+      '@hotwired/stimulus': path.resolve(__dirname, './test/javascript/stimulus.js'),
       'components': path.resolve(__dirname, './app/javascript/components'),
       'helpers': path.resolve(__dirname, './app/javascript/helpers')
     }

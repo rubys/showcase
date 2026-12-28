@@ -132,7 +132,7 @@ export default class extends Controller {
   drop = event => {
     let source = event.dataTransfer.getData("application/drag-id");
     source = this.grid.querySelector(`div[data-id="${source}"]`);
-    let target = event.target;
+    let target = event.currentTarget;
 
     [source.style.gridRow, target.style.gridRow] =
       [target.style.gridRow, source.style.gridRow];
