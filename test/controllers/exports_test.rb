@@ -61,4 +61,11 @@ class ExportsTest < ActionDispatch::IntegrationTest
     assert_equal [nil, people(:Kathryn).name, category.name, 'B'], row.values_at('Heat', 'Student', 'Dance', 'Score')
     assert_equal 'Score', row.keys.last
   end
+
+  test "judges with the same first name" do
+    other = @judge.dup.tap { |judge| judge.update! name: 'Quill, Jo' }
+    { @judge => 'G', other => 'S' }.each { |judge, value| Score.create! judge: judge, heat: @heat, value: value }
+    row = sheets(event_json_url)['Heats'].find { |heat| heat['Jo Marks'] }
+    assert_equal %w[G S], row.values_at('Jo Marks', 'Jo Quill')
+  end
 end

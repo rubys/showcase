@@ -278,7 +278,7 @@ class EventController < ApplicationController
         'Level',
         'Category',
         'Studio',
-      ] + @judges.map(&:first_name)
+      ] + judge_headers
 
       @heats.each do |heat|
         scores = heat.scores
@@ -308,7 +308,7 @@ class EventController < ApplicationController
         'Level',
         'Category',
         'Studio',
-      ] + @judges.map(&:first_name)
+      ] + judge_headers
 
       @heats.each do |heat|
         scores = heat.scores
@@ -1156,6 +1156,12 @@ private
       @reset_scores = Score.where.not(value: nil).any? || Score.where.not(comments: nil).any? ||
         Score.where.not(good: nil).any? || Score.where.not(bad: nil).any?
     end
+  end
+
+  # First names, unless two judges have the same.
+  def judge_headers
+    first_names = @judges.map(&:first_name).tally
+    @judges.map {|judge| first_names[judge.first_name] > 1 ? judge.display_name : judge.first_name}
   end
 
   # A judge's score for a heat, or for each of its dances: "1 / 3 / -", when the last has none yet.
