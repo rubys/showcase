@@ -95,8 +95,9 @@ class HeatsController < ApplicationController
   end
 
   def mobile
-    index
     @event = Event.current
+    @include_times = @event.include_times
+    index
     @layout = 'mx-0'
     @nologo = true
     @search = params[:q] || params[:search]

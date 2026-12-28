@@ -264,6 +264,19 @@ class HeatsPageTest < ActionDispatch::IntegrationTest
     assert_equal 1, Heat.find(early.id).number
   end
 
+  test "anyone's list of heats has times only if they're to be shown" do
+    @event.update!(date: '2026-10-16', heat_length: 90, include_times: true)
+    @category.update!(time: '10:00')
+    heat('First', 1)
+    get public_heats_url
+    assert_select 'thead span.text-slate-600', /10:00/
+
+    @event.update!(include_times: false)
+    get public_heats_url
+    assert_select 'thead'
+    assert_select 'thead span.text-slate-600', 0
+  end
+
   test "a heat takes as long as the longest of its dances" do
     @event.update!(date: '2026-10-16', heat_length: 60, include_times: true)
     Category.where.not(id: @category.id).update_all(time: nil, day: nil, duration: nil)
