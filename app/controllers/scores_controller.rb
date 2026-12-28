@@ -1811,7 +1811,7 @@ class ScoresController < ApplicationController
         end
 
         if score.heat.entry.follow.type == 'Student'
-          scores << [score.heat.number, score.heat.dance.name, score.heat.entry.follow.name, score.heat.entry.lead.name, score.heat.entry.lead.studio.name, score.judge.name, score.comments]
+          scores << [score.heat.number, score.heat.dance.name, score.heat.entry.follow.name, score.heat.entry.lead.name, score.heat.entry.follow.studio.name, score.judge.name, score.comments]
         end
 
         scores
