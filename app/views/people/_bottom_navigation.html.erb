@@ -26,22 +26,22 @@
 
   <% if %w(Student Professional).include? person.type %>
   <% unless heats.empty? and solos.empty? %>
-  <%= link_to 'Heat sheet', heats_person_path(person, as_pdf), class: "btn-pale-orange" %>
+  <%= link_to 'Heat sheet', heats_person_path(person, as_pdf(tagged: true)), class: "btn-pale-orange" %>
   <% end %>
   <% if person.invoice_to_id == nil %>
   <% if person.type == 'Student' %>
-  <%= link_to 'Invoice', invoice_person_path(person, as_pdf), class: "btn-pale-orange" %>
+  <%= link_to 'Invoice', invoice_person_path(person, as_pdf(tagged: true)), class: "btn-pale-orange" %>
   <%= link_to 'Payments', person_payments_path(person), class: "btn-green" %>
   <% if event.judge_recordings %>
   <%= link_to 'Recordings', student_recordings_path(RecordingsController.encode_student_token(person.id)), class: "btn-purple" %>
   <% end %>
   <% else %>
-  <%= link_to 'Invoice', instructor_invoice_person_path(person, as_pdf), class: "btn-pale-orange" %>
+  <%= link_to 'Invoice', instructor_invoice_person_path(person, as_pdf(tagged: true)), class: "btn-pale-orange" %>
   <%= link_to 'Payments', person_payments_path(person), class: "btn-green" %>
   <% end %>
   <% end %>
   <% unless scores.empty? %>
-  <%= link_to 'Scores', scores_person_path(person, as_pdf), class: "btn-pale-orange" %>
+  <%= link_to 'Scores', scores_person_path(person, as_pdf(tagged: true)), class: "btn-pale-orange" %>
   <% end %>
   <% end %>
 </div>

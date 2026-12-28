@@ -402,6 +402,22 @@ class PrintableTest < ActiveSupport::TestCase
     skip "PDF rendering requires Chrome browser and is environment-specific"
   end
   
+  test "render_as_pdf leaves out accessibility tags unless asked for them" do
+    commands = []
+    define_singleton_method(:request) do
+      OpenStruct.new(url: 'http://localhost:3000/test.pdf', headers: {'SERVER_PORT' => '3000'})
+    end
+    define_singleton_method(:system) { |*args| commands << args }
+    define_singleton_method(:send_data) { |*args, **options| }
+
+    [{}, {tagged: 'true'}].each do |query|
+      define_singleton_method(:params) { query }
+      render_as_pdf basename: 'test'
+    end
+
+    assert_equal [true, false], commands.map { |args| args.include? '--disable-pdf-tagging' }
+  end
+
   # ===== INTEGRATION TESTS =====
   
   test "agenda generation with real categories and heats" do

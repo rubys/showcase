@@ -349,7 +349,9 @@ const server = Bun.serve({
       const pdf = await page.pdf({
         format: format,
         preferCSSPageSize: true,
-        printBackground: true
+        printBackground: true,
+        // accessibility tags can more than double the size of a large PDF
+        tagged: url.searchParams.get('tagged') === 'true'
       })
 
       // indicate that a request has completed

@@ -54,12 +54,12 @@
   <h2 class="font-bold text-2xl my-8">Print</h1>
 
   <ul class="ml-8">
-  <li class=""><%= link_to "Invoices", invoices_studios_path(as_pdf), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Invoices", invoices_studios_path(as_pdf(tagged: true)), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Master Heat Book", book_heats_path(as_pdf), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Judge Heat Book", book_heats_path(as_pdf(type: 'judge')), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Emcee Heat Book", book_heats_path(as_pdf(type: 'emcee')), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "DJ Dance list", djlist_heats_path(as_pdf), class: "btn-pale-orange w-60" %>
-  <li class=""><%= link_to "Individual Heat Sheets", heats_people_path(as_pdf), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Individual Heat Sheets", heats_people_path(as_pdf(tagged: true)), class: "btn-pale-orange w-60" %>
 
   <% if @event.backnums %>
   <li class=""><%= link_to "Back Numbers", back_numbers_people_path(as_pdf), class: "btn-pale-orange w-60" %>
@@ -73,10 +73,10 @@
   <li class=""><%= link_to "Table List", list_tables_path(as_pdf), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Tables by Studio", by_studio_tables_path(as_pdf), class: "btn-pale-orange w-60" %>
   <% end %>
-  <li class=""><%= link_to "Student Scores", scores_people_path(as_pdf), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Student Scores", scores_people_path(as_pdf(tagged: true)), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Staff", staff_people_path(as_pdf), class: "btn-pale-orange w-60" %>
   <% if Question.exists? %>
-  <li class=""><%= link_to "Question Answers", report_answers_path(as_pdf), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Question Answers", report_answers_path(as_pdf(tagged: true)), class: "btn-pale-orange w-60" %>
   <% end %>
   <li class=""><%= link_to "Certificates", people_certificates_path, class: "btn-blue w-60" %>
   </ul>

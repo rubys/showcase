@@ -24,6 +24,14 @@ This application enables you to offload your applications PDF generation require
 * `PAPERSIZE`: Puppeteer [PaperFormat](https://pptr.dev/api/puppeteer.paperformat).  Defaults to `letter`.
 * `JAVASCRIPT`: Set to `false` to disable JavaScript.  If set to `false`, formatting will begin as soon as the page has [loaded](https://developer.mozilla.org/en-US/docs/Web/API/Window/load_event).  Otherwise, formatting will be delayed until the [`networkidle2`](https://pptr.dev/api/puppeteer.puppeteerlifecycleevent).
 
+## [Query parameters](#query)
+
+These can be added to the URL of any PDF.  The query string is also passed on to your application.
+
+* `papersize`: Puppeteer [PaperFormat](https://pptr.dev/api/puppeteer.paperformat) for this request.  Defaults to `PAPERSIZE`.
+* `tagged`: Set to `true` to include the tags that screen readers use.  They make large PDFs much bigger, so are left out by default.
+* `timeout`: Number of seconds to wait for the page to load.  Defaults to 30.
+
 ## [Integrate with your existing application](#integrate)
 
 What you will need to do is to redirect requests using the [`Fly-Replay`](https://fly.io/docs/reference/dynamic-request-routing/#the-fly-replay-response-header) header for PDFs to the PDF appliance application.  The convention is that PDF versions of exiting pages can be produced by adding `.pdf` to the URL.

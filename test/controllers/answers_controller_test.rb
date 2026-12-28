@@ -38,7 +38,7 @@ class AnswersControllerTest < ActionDispatch::IntegrationTest
   test "index should show link to PDF report when questions exist" do
     get answers_url
     assert_response :success
-    assert_select 'a[href=?]', report_answers_path(format: :pdf), text: /Download PDF Report/
+    assert_select 'a[href=?]', report_answers_path(format: :pdf, tagged: true), text: /Download PDF Report/
   end
 
   test "should get report as HTML" do

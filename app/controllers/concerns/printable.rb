@@ -1379,7 +1379,10 @@ module Printable
       headless="--headless=new"
     end
 
-    system chrome, headless, '--disable-gpu', '--no-pdf-header-footer',
+    # accessibility tags can more than double the size of a large PDF
+    options = params[:tagged] == 'true' ? [] : ['--disable-pdf-tagging']
+
+    system chrome, headless, '--disable-gpu', '--no-pdf-header-footer', *options,
       "--no-sandbox", "--print-to-pdf=#{tmpfile.path}", url.to_s
 
     unless concat.empty?

@@ -72,7 +72,7 @@
     <% end %>
 
     <div class="mt-8 text-center">
-      <%= link_to "Download PDF Report", report_answers_path(format: :pdf),
+      <%= link_to "Download PDF Report", report_answers_path(format: :pdf, tagged: true),
           class: "inline-block px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium" %>
     </div>
   <% end %>
