@@ -240,4 +240,23 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     get edit_table_url(table(1))
     assert_select '.info-box strong', 'Reset'
   end
+
+  test "the main tables are listed when an option is called Main Event too" do
+    @option.update!(name: 'Main Event')
+    main, dinner = guests(2)
+    Person.update_all(table_id: nil)
+    main.update!(table: table(11))
+    choose(dinner, table: table(22, option: @option))
+    get by_studio_tables_url
+    assert_equal ['Table 11', 'Table 22'], css_select('.table-banner').map { |div| div.text.strip }
+
+    # And what's wrong with each is said apart
+    pair = Studio.create!(name: 'Not Beside Them')
+    StudioPair.create!(studio1: @studio, studio2: pair)
+    guests(1, studio: pair, table: table(12))
+    choose(guests(1, studio: Studio.create!(name: 'Unrelated')).first, table: table(23, option: @option))
+    choose(Person.where(studio: pair).first, table: table(24, option: @option))
+    get list_tables_url
+    assert_select 'h3.text-red-700', text: 'Main Event', count: 2
+  end
 end

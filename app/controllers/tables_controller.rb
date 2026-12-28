@@ -437,8 +437,8 @@ class TablesController < ApplicationController
     @font_size = @event.font_size
     @nologo = true
     
-    # Data structure: {option => {studio => [tables]}}
-    @options_studios_tables = {}
+    # Data structure: [[option name, {studio => [tables]}]]
+    @options_studios_tables = []
     
     # Process main event tables first
     main_tables = Table.includes(people: :studio).where(option_id: nil).order(:number)
@@ -461,7 +461,7 @@ class TablesController < ApplicationController
         sorted_studios_tables[studio] = studios_tables[studio].uniq { |st| st[:table].id }
       end
       
-      @options_studios_tables["Main Event"] = sorted_studios_tables if sorted_studios_tables.any?
+      @options_studios_tables << ["Main Event", sorted_studios_tables] if sorted_studios_tables.any?
     end
     
     # Process option tables
@@ -498,7 +498,7 @@ class TablesController < ApplicationController
         sorted_studios_tables[studio] = studios_tables[studio].uniq { |st| st[:table].id }
       end
       
-      @options_studios_tables[option.name] = sorted_studios_tables if sorted_studios_tables.any?
+      @options_studios_tables << [option.name, sorted_studios_tables] if sorted_studios_tables.any?
     end
 
     respond_to do |format|
@@ -718,6 +718,7 @@ class TablesController < ApplicationController
           issues << {
             type: :non_contiguous_studio,
             option: option_name,
+            option_id: option_id,
             studio: studio_name,
             tables: table_numbers
           }
@@ -757,6 +758,7 @@ class TablesController < ApplicationController
           issues << {
             type: :non_adjacent_pair,
             option: option_name,
+            option_id: option_id,
             studio1: pair.studio1.name,
             studio2: pair.studio2.name,
             distance: min_distance == Float::INFINITY ? "N/A" : min_distance
