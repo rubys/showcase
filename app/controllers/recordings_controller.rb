@@ -86,7 +86,7 @@ class RecordingsController < ApplicationController
 
     index = heats.index {|heat| heat.number == @heat.number}
 
-    if @heat.dance.heat_length and (@slot||0) < @heat.dance.heat_length * (@heat.dance.semi_finals ? 2 : 1)
+    if @heat.dance.heat_length and (@slot||0) < rounds(@heat, @subjects.length)
       @next = recording_heat_slot_path(judge: @judge, heat: @number, slot: (@slot||0)+1, **options)
     else
       @next = index + 1 >= heats.length ? nil : heats[index + 1]
@@ -105,7 +105,7 @@ class RecordingsController < ApplicationController
       @prev = index > 0 ? heats[index - 1] : nil
       if @prev
         if @prev.dance.heat_length
-          @prev = recording_heat_slot_path(judge: @judge, heat: @prev.number, slot: @prev.dance.heat_length, **options)
+          @prev = recording_heat_slot_path(judge: @judge, heat: @prev.number, slot: rounds(@prev, Heat.where(number: @prev.number).count), **options)
         else
           @prev = recording_heat_path(judge: @judge, heat: @prev.number, **options)
         end
@@ -120,7 +120,7 @@ class RecordingsController < ApplicationController
     @assign_judges = false
 
     length = @heat.dance.heat_length
-    @final = @heat.dance.semi_finals && length && (@slot || 0) > length
+    @final = @heat.dance.semi_finals && length && ((@slot || 0) > length || @subjects.length <= 8)
   end
 
   # GET /recordings or /recordings.json
@@ -140,7 +140,7 @@ class RecordingsController < ApplicationController
                              'entries.lead_id = ? OR entries.follow_id = ?',
                              @student.id, @student.id
                            )
-                           .order('heats.number')
+                           .order('heats.number', :id)
   rescue ActiveRecord::RecordNotFound
     redirect_to root_path, alert: 'Student not found'
   end
@@ -228,6 +228,11 @@ class RecordingsController < ApplicationController
   end
 
   private
+    # How many times the couples dance: with no more than eight of them, there's only a final
+    def rounds(heat, couples)
+      heat.dance.heat_length * (heat.dance.semi_finals && couples > 8 ? 2 : 1)
+    end
+
     # Use callbacks to share common setup or constraints between actions.
     def set_recording
       @recording = Recording.find(params.expect(:id))

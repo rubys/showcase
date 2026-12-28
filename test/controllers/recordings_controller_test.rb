@@ -100,10 +100,26 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
     dance.multi_children.destroy_all
     [[1, dances(:waltz)], [2, dances(:tango)]].each { |slot, each| Multi.create!(parent: dance, dance: each, slot: slot) }
 
-    get recording_heat_slot_url(judge: people(:Judy).id, heat: heats(:five).number, slot: 3)
+    others = Array.new(8) { Heat.create!(number: heats(:five).number, entry: entries(:one), dance: dance, category: 'Multi') }
+    show = ->(slot) { get recording_heat_slot_url(judge: people(:Judy).id, heat: heats(:five).number, slot: slot) }
+    path = ->(slot) { recording_heat_slot_path(judge: people(:Judy).id, heat: heats(:five).number, slot: slot) }
 
-    assert_response :success
+    show.(2)
+    assert_select 'h1', /Semi-final\s+2 of 2:\s+Tango/
+    assert_equal path.(3), css_select('a[rel=next]').first['href']
+    show.(3)
     assert_select 'h1', /Final\s+1 of 2:\s+Waltz/
+
+    # The heat after this starts from its last dance
+    after = Heat.create!(number: heats(:five).number + 0.5, entry: entries(:one), dance: dances(:waltz), category: 'Closed')
+    get recording_heat_url(judge: people(:Judy).id, heat: after.number)
+    assert_equal path.(4), css_select('a[rel=prev]').first['href']
+
+    # With eight couples, that's all there is
+    others.last.destroy!
+    show.(2)
+    assert_select 'h1', /Final\s+2 of 2:\s+Tango/
+    assert_equal recording_heat_path(judge: people(:Judy).id, heat: after.number), css_select('a[rel=next]').first['href']
   end
 
   test "heats follow each other by number, whatever the order of their categories" do
