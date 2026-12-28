@@ -834,7 +834,7 @@ class TablesController < ApplicationController
     return false if mixed_tables.empty?
     
     # Check if all studio tables are adjacent to at least one mixed table
-    mixed_table_positions = mixed_tables.map { |t| [t.row, t.col] }
+    mixed_table_positions = mixed_tables.select { |t| t.row && t.col }.map { |t| [t.row, t.col] }
     
     tables_with_positions.all? do |studio_table|
       # Check if this studio table is adjacent to any mixed table

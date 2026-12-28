@@ -221,4 +221,15 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [[0, 0], [1, 3], [1, 0]], tables.map { |t| t.reload.values_at(:row, :col) }
   end
+
+  test "the list of tables when one that studios share has no place" do
+    other = Studio.create!(name: 'At Their Table')
+    mine, theirs = guests(4), guests(1, studio: other)
+    Person.update_all(table_id: nil)
+    [table(1, row: 0, col: 0), table(2, row: 3, col: 3), table(3)].zip(mine) { |t, person| person.update!(table: t) }
+    theirs.first.update!(table: Table.find_by(number: 3))
+    get list_tables_url
+    assert_response :success
+    assert_select 'li', /Seated Together has non-contiguous tables: 1, 2, 3/
+  end
 end
