@@ -49,10 +49,10 @@
         
         if table.new_record?
           # For new tables, check if the assigned number is higher than current max
-          is_highest_number = table.number > max_number
+          is_highest_number = table.number.to_i > max_number
         else
           # For existing tables, check if this table has the highest number
-          is_highest_number = table.number >= max_number
+          is_highest_number = table.number.to_i >= max_number
         end
       %>
       <%= form.check_box :create_additional_tables, checked: is_highest_number, class: "mr-2" %>

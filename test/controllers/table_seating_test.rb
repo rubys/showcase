@@ -152,4 +152,13 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     seated = Table.order(:row, :col).map(&:name)
     assert_equal studios.map(&:name), seated & studios.map(&:name)
   end
+
+  test "a table without a number is refused" do
+    guests(1)
+    patch table_url(table(1)), params: { table: { number: '' } }
+    assert_response :unprocessable_content
+    assert_select '#error_explanation li', "Number can't be blank"
+    post tables_url, params: { table: { number: '' } }
+    assert_response :unprocessable_content
+  end
 end
