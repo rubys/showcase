@@ -211,4 +211,14 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     get table_url(table(1, option: @option))
     assert_select 'a[href=?]', back, 'Back to Tables'
   end
+
+  test "tables stay where they're drawn when their arrangement is saved" do
+    tables = [table(1, row: 0, col: 0), table(2, row: 1, col: 3), table(3)]
+    get arrange_tables_url
+    drawn = css_select('#grid > div').to_h { |div| [div['data-id'], div['style'].to_s.scan(/grid-(row|column):(\d+)/).to_h] }
+    drawn[tables[2].id.to_s] = { 'row' => '2', 'column' => '1' } # as the page's script places it
+    post update_positions_tables_url, params: { table: drawn.transform_values { |at| { row: at['row'], col: at['column'] } } }
+    assert_response :success
+    assert_equal [[0, 0], [1, 3], [1, 0]], tables.map { |t| t.reload.values_at(:row, :col) }
+  end
 end

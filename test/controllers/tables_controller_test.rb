@@ -404,8 +404,8 @@ class TablesControllerTest < ActionDispatch::IntegrationTest
     
     assert_response :success
     @table.reload
-    assert_equal 3, @table.row
-    assert_equal 3, @table.col
+    assert_equal 2, @table.row
+    assert_equal 2, @table.col
   end
 
   test "should reset positions" do

@@ -279,8 +279,9 @@ class TablesController < ApplicationController
         # Now apply the new positions
         params[:table].each do |id, position|
           table = Table.find(id)
-          table.row = position['row'].to_i
-          table.col = position['col'].to_i
+          # The first row and column of the grid that's shown are 1, and of the tables 0
+          table.row = position['row'].to_i - 1
+          table.col = position['col'].to_i - 1
           table.save! validate: false
         end
       end
