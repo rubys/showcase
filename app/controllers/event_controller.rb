@@ -230,8 +230,6 @@ class EventController < ApplicationController
 
     sheet = []
 
-    track_ages = Event.current.track_ages
-
     headers = [
       'Name',
       'Type',
@@ -253,7 +251,7 @@ class EventController < ApplicationController
         person.studio&.name
       ]).to_h
 
-      row.delete('Age') unless track_ages
+      row.delete('Age') unless @track_ages
 
       sheet << row
     end
@@ -292,7 +290,7 @@ class EventController < ApplicationController
           heat.entry.lead.name,
           heat.entry.follow.name,
           heat.entry.level.name,
-          heat.entry.subject_category,
+          heat.entry.subject_category(@track_ages),
           heat.entry.subject.studio.name,
           *scores_by_judge
         ]).to_h
@@ -321,7 +319,7 @@ class EventController < ApplicationController
           heat.dance.name,
           heat.entry.lead.back,
           heat.entry.level.name,
-          heat.entry.subject_category,
+          heat.entry.subject_category(@track_ages),
           heat.entry.subject.studio.name,
           *scores_by_judge
         ]).to_h
@@ -365,7 +363,7 @@ class EventController < ApplicationController
             heat.dance.name,
             heat.entry.lead.name,
             heat.entry.follow.name,
-            heat.entry.subject_category,
+            heat.entry.subject_category(@track_ages),
             heat.entry.level.name,
             heat.entry.subject.studio.name,
             assignments[heat.id]
@@ -394,7 +392,7 @@ class EventController < ApplicationController
             heat.entry.partner(heat.entry.subject).name,
             heat.category,
             heat.dance.name,
-            heat.entry.subject_category,
+            heat.entry.subject_category(@track_ages),
             heat.entry.level.name,
             heat.entry.subject.studio.name,
             assignments[heat.id]
@@ -1172,12 +1170,13 @@ private
   end
 
   def load_index_data
+    @track_ages = Event.current.track_ages
     @people = Person.includes(:level, :age, :studio, :lead_entries, :follow_entries)
-      .by_name
+      .by_name.order(:id)
     @judges = Person.where(type: 'Judge').by_name
     @heats = Heat.joins(entry: :lead).
       includes(:scores, :dance, entry: [:level, :age, :lead, :follow]).
-      order('number,people.back').all
+      order('number,people.back,heats.id').all
   end
 
   def handle_db_select

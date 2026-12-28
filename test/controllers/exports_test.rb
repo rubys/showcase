@@ -68,4 +68,14 @@ class ExportsTest < ActionDispatch::IntegrationTest
     row = sheets(event_json_url)['Heats'].find { |heat| heat['Jo Marks'] }
     assert_equal %w[G S], row.values_at('Jo Marks', 'Jo Quill')
   end
+
+  test "no ages where they aren't tracked" do
+    Score.create! judge: @judge, heat: @heat, value: 'G'
+    Event.current.update! track_ages: true
+    assert_match(/\A\w+ - \w+\z/, sheets(judge_json_url)['Jo Marks'].sole['Category'])
+
+    Event.current.update! track_ages: false
+    assert_match(/\A\w+\z/, sheets(judge_json_url)['Jo Marks'].sole['Category'])
+    assert sheets(event_json_url)['Heats'].none? { |row| row['Category'].include?(' - ') }
+  end
 end
