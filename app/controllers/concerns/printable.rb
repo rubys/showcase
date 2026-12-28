@@ -334,13 +334,22 @@ module Printable
 
     # Write computed ballroom assignments back onto heat objects so views
     # that iterate @heats can use heat.ballroom directly.
+    given = {}
     @agenda.each do |_cat, entries|
       entries.each do |_number, rooms|
         rooms.each do |room, room_heats|
           next if room.nil?
-          room_heats.each { |heat| heat.ballroom = room.to_s }
+          room_heats.each do |heat|
+            heat.ballroom = room.to_s
+            given[heat.id] ||= heat.ballroom
+          end
         end
       end
+    end
+
+    # Competitions of several dances are in the agenda as copies, one for each dance.
+    @heats.each_value do |heats|
+      heats.each { |heat| heat.ballroom = given[heat.id] if given[heat.id] }
     end
 
     # assign start and finish times

@@ -50,6 +50,30 @@ class HeatSheetTypstTest < ActionDispatch::IntegrationTest
     assert_not_equal before['totals'], after['totals']
   end
 
+  test "a competition of several dances is in the ballroom that the heat book says" do
+    dance = Multi.first.parent
+    entries = Entry.joins(:lead, :follow).where(people: { type: %w[Student Professional] }).first(4)
+    Heat.where(category: 'Multi').destroy_all
+    entries.each { |entry| Heat.create!(number: 900, category: 'Multi', dance: dance, entry: entry) }
+    Event.current.update! ballrooms: 4
+    Studio.update_all ballroom: nil
+    Category.update_all ballrooms: nil
+
+    get book_heats_url(format: :typst)
+    data = JSON.parse(Base64.strict_decode64(JSON.parse(response.body)['data.json']))
+    heat = data['categories'].flat_map { |category| category['heats'] }.find { |heat| heat['number'] == '900' }
+    rooms = heat['rooms'].flat_map do |room|
+      room['groups'].flat_map { |group| group['rows'].flat_map { |row| (row['one'] + row['two']).map { |person| [person['name'], room['room']] } } }
+    end
+
+    sheets = sheets_for(heats_people_url(format: :typst)).select { |sheet| sheet['kind'] == 'person' }
+    said = sheets.flat_map do |sheet|
+      rows(sheet['sections'].first).select { |row| row['number'] == '900' }.map { |row| [sheet['name'].split(/,\s*/).rotate.join(' '), row['room']] }
+    end
+    assert_equal %w[A B], rooms.map(&:last).uniq.sort
+    assert_equal rooms.sort.uniq, said.sort.uniq
+  end
+
   test "the total for a professional's couples doesn't include their own heats" do
     entry = Entry.joins(:heats).where.not(lead: people(:Arthur)).where.not(follow: people(:Arthur)).where(heats: { number: 1.. }).first
     entry.update_columns(instructor_id: people(:Arthur).id)
