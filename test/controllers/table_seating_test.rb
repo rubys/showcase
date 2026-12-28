@@ -232,4 +232,12 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select 'li', /Seated Together has non-contiguous tables: 1, 2, 3/
   end
+
+  test "the forms of a table say what they mean" do
+    guests(1)
+    get new_table_url
+    assert_select "label[for='#{css_select('select[name="table[studio_id]"]').first['id']}']", /Fill table/
+    get edit_table_url(table(1))
+    assert_select '.info-box strong', 'Reset'
+  end
 end
