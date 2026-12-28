@@ -194,4 +194,13 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
       PersonOption.update_all(table_id: nil)
     end
   end
+
+  test "the page to print for the tables when the event has no location" do
+    [nil, ''].each do |location|
+      @event.update_columns(location: location)
+      Event.current = nil
+      get qrcode_tables_url
+      assert_response :success
+    end
+  end
 end
