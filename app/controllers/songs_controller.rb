@@ -77,21 +77,32 @@ class SongsController < ApplicationController
 
     order = Song.pluck(:order).max.to_i
     count = 0
-    
+    present = []
+
     params[:song][:files].each do |file|
       next if file.blank?
+
+      title = File.basename(file.original_filename).sub(/\.\w+\Z/, '').strip
+
+      if dance.songs.exists?(title: title)
+        present << title
+        next
+      end
 
       count += 1
 
       Song.create!(
         dance: dance,
         order: order + count,
-        title: File.basename(file.original_filename).sub(/\.\w+\Z/, ''),
+        title: title,
         song_file: file
       )
     end
 
-    redirect_to dance_songlist_url(dance), notice: ""#{helpers.pluralize count, 'Song'} successfully uploaded."
+    notice = "#{helpers.pluralize count, 'song'} successfully uploaded."
+    notice += " Already there: #{present.join(', ')}." if present.any?
+
+    redirect_to dance_songlist_url(dance), notice: notice
   end
 
   # POST /dances/drop

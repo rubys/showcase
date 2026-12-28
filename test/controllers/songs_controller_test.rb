@@ -50,6 +50,24 @@ class SongsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to dance_songlist_url(dance)
   end
 
+  test "says how many songs were uploaded" do
+    upload "First.mp3", "Second.mp3"
+
+    assert_redirected_to dance_songlist_url(@song.dance)
+    assert_equal "2 songs successfully uploaded.", flash[:notice]
+  end
+
+  test "a song that is already there is left alone, and the rest are uploaded" do
+    upload "First.mp3"
+
+    assert_difference("Song.count", 1) do
+      upload "First.mp3", "Second.mp3"
+    end
+
+    assert_redirected_to dance_songlist_url(@song.dance)
+    assert_equal "1 song successfully uploaded. Already there: First.", flash[:notice]
+  end
+
   test "artists are still shown once a song is moved" do
     @song.update!(artist: "The Band")
     other = Song.create!(dance: @song.dance, title: "Another", order: 9)
@@ -59,5 +77,15 @@ class SongsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [other.id, @song.id], @song.dance.songs.ordered.pluck(:id)
     assert_select "tr##{dom_id @song} td", text: "The Band"
+  end
+
+  private
+
+  def upload(*names)
+    files = names.map do |name|
+      Rack::Test::UploadedFile.new(StringIO.new("not really music"), "audio/mpeg", original_filename: name)
+    end
+
+    post dance_song_upload_url(@song.dance), params: { song: { files: files } }
   end
 end
