@@ -76,8 +76,9 @@ class StudiosController < ApplicationController
     respond_to do |format|
        format.html { render 'people/heats' }
        format.pdf do
-         render_as_pdf basename: "#{@studio.name}-heat-sheets"
+         render_as_pdf basename: "#{@studio.name}-heat-sheets", typst: 'people/heats'
        end
+       format.typst { render 'people/heats' }
     end
   end
 

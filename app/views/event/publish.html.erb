@@ -59,7 +59,7 @@
   <li class=""><%= link_to "Judge Heat Book", book_heats_path(as_pdf(type: 'judge')), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Emcee Heat Book", book_heats_path(as_pdf(type: 'emcee')), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "DJ Dance list", djlist_heats_path(as_pdf), class: "btn-pale-orange w-60" %>
-  <li class=""><%= link_to "Individual Heat Sheets", heats_people_path(as_pdf(tagged: true)), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Individual Heat Sheets", heats_people_path(as_pdf(typst: true)), class: "btn-pale-orange w-60" %>
 
   <% if @event.backnums %>
   <li class=""><%= link_to "Back Numbers", back_numbers_people_path(as_pdf), class: "btn-pale-orange w-60" %>

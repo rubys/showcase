@@ -38,9 +38,12 @@
 ))
 
 // Pages numbered from one, for a part that's handed out on its own.
-// `number`: which part this is, counting from zero.
-#let part(number, name, body) = {
-  set page(footer: context {
+// `number`: which part this is, counting from zero. `continued`: what to say at
+// the top of its second page and later.
+#let part(number, name, continued: none, body) = {
+  set page(header: if continued != none {
+    context if query(<part-start>).at(number).location().page() != here().page() { text(1.1em, weight: "bold", continued) }
+  }, footer: context {
     let last = query(<part-end>).at(number)
     set text(0.85em, fill: muted)
     grid(columns: (1fr, auto),
@@ -48,9 +51,13 @@
       [Page #counter(page).display() of #counter(page).at(last.location()).first()])
   })
   counter(page).update(1)
+  [#metadata(none)<part-start>]
   body
   [#metadata(none)<part-end>]
 }
+
+// A long name can go onto another line after a comma or slash without a space.
+#let breakable(name) = if name.len() > 18 { name.replace(regex("[,/]"), it => it.text + "\u{200b}") } else { name }
 
 // A table's heading, and its totals.
 #let head(..cells) = table.header(..cells.pos().map(cell => table.cell(

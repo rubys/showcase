@@ -25,8 +25,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render 'people/heats' }
       format.pdf do
-        render_as_pdf basename: "heat-sheets"
+        render_as_pdf basename: "heat-sheets", typst: 'people/heats'
       end
+      format.typst { render 'people/heats' }
     end
   end
 
@@ -41,8 +42,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render 'people/heats' }
       format.pdf do
-        render_as_pdf basename: "#{@person.name.gsub(/\W+/, '-')}-heat-sheet"
+        render_as_pdf basename: "#{@person.name.gsub(/\W+/, '-')}-heat-sheet", typst: 'people/heats'
       end
+      format.typst { render 'people/heats' }
     end
   end
 

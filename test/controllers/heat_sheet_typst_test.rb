@@ -1,0 +1,65 @@
+require "test_helper"
+
+# The data that heat sheets are printed from has the heats that the pages show.
+class HeatSheetTypstTest < ActionDispatch::IntegrationTest
+  def sheets_for(url)
+    get url
+    assert_response :success
+    assert_equal 'application/vnd.typst+json', response.media_type
+    files = JSON.parse(response.body)
+    assert_includes files.keys, 'main.typ'
+    JSON.parse(Base64.strict_decode64(files['data.json']))['sheets']
+  end
+
+  def rows(section)
+    section['days'].flat_map { |day| day['rows'] }
+  end
+
+  test "everybody with heats has a sheet, with all of them" do
+    sheets = sheets_for heats_people_url(format: :typst)
+    listed = sheets.select { |sheet| sheet['kind'] == 'person' }.flat_map { |sheet| sheet['sections'] }
+
+    get heats_people_url
+    tables = css_select('table').reject { |table| table.at_css('thead td').text.strip.empty? }
+    assert_not_empty listed
+    assert_equal tables.map { |table| table.css('tbody tr.text-sm').length }.first(listed.length), listed.map { |section| rows(section).length }
+  end
+
+  test "one person's sheet, and a studio's" do
+    sheets = sheets_for heats_person_url(people(:Kathryn), format: :typst)
+    assert_equal [people(:Kathryn).name], sheets.map { |sheet| sheet['name'] }
+
+    Event.current.update! print_studio_heats: true
+    sheets = sheets_for heats_studio_url(studios(:one), format: :typst)
+    assert_equal studios(:one).name, sheets.last['name']
+    assert_equal 'studio', sheets.last['kind']
+    assert rows(sheets.last['sections'].first).all? { |row| row['who'].length == 2 }
+  end
+
+  test "scratched heats are marked, and not counted" do
+    before = sheets_for(heats_person_url(people(:Kathryn), format: :typst)).first['sections'].first
+    assert rows(before).none? { |row| row['scratched'] }
+
+    entries = Entry.where(lead: people(:Kathryn)).or(Entry.where(follow: people(:Kathryn)))
+    heat = Heat.where(entry: entries, number: 1.., category: ['Open', 'Closed']).first
+    heat.update_columns(number: -heat.number)
+
+    after = sheets_for(heats_person_url(people(:Kathryn), format: :typst)).first['sections'].first
+    assert_equal 1, rows(after).count { |row| row['scratched'] }
+    assert_equal rows(before).length, rows(after).length
+    assert_not_equal before['totals'], after['totals']
+  end
+
+  test "the total for a professional's couples doesn't include their own heats" do
+    entry = Entry.joins(:heats).where.not(lead: people(:Arthur)).where.not(follow: people(:Arthur)).where(heats: { number: 1.. }).first
+    entry.update_columns(instructor_id: people(:Arthur).id)
+
+    sheets = sheets_for heats_people_url(format: :typst)
+    couples = sheets.flat_map { |sheet| sheet['sections'] }.select { |section| section['title'] == 'Couples' }
+    assert_not_empty couples
+    couples.each do |section|
+      scheduled = rows(section).count { |row| !row['scratched'] && row['number'] != '–' }
+      assert_equal scheduled, section['totals'].scan(/\d+/).sum(&:to_i)
+    end
+  end
+end

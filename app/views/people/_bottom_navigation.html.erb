@@ -26,7 +26,7 @@
 
   <% if %w(Student Professional).include? person.type %>
   <% unless heats.empty? and solos.empty? %>
-  <%= link_to 'Heat sheet', heats_person_path(person, as_pdf(tagged: true)), class: "btn-pale-orange" %>
+  <%= link_to 'Heat sheet', heats_person_path(person, as_pdf(tagged: true, typst: true)), class: "btn-pale-orange" %>
   <% end %>
   <% if person.invoice_to_id == nil %>
   <% if person.type == 'Student' %>
