@@ -37,4 +37,20 @@ class ExportsTest < ActionDispatch::IntegrationTest
     assert_equal [nil, category.name, people(:Kathryn).name, nil, people(:Kathryn).studio.name, 'Marks, Jo', 'All good'], row.values
     assert_operator comments.length, :>, 1
   end
+
+  test "scores for each dance of a heat" do
+    dances = Multi.first.parent
+    dances.update! heat_length: 3
+    heat = Heat.create! number: 800, category: 'Multi', dance: dances, entry: @heat.entry
+    { 3 => '2', 1 => '1' }.each { |slot, value| Score.create! judge: @judge, heat: heat, slot: slot, value: value }
+    Score.create! judge: @judge, heat: @heat, value: '{"Technique":4,"Timing":5}'
+
+    heats = sheets(event_json_url)['Heats']
+    assert_equal '1 / - / 2', heats.find { |row| row['Number'] == 800 }['Jo']
+    assert_includes heats.map { |row| row['Jo'] }, 'Technique: 4, Timing: 5'
+
+    mine = sheets(judge_json_url)['Jo Marks']
+    assert_equal ['1 / - / 2'], mine.select { |row| row['Heat'] == 800 }.map { |row| row['Score'] }
+    assert_equal 2, mine.length
+  end
 end

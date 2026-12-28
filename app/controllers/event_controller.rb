@@ -282,7 +282,7 @@ class EventController < ApplicationController
 
       @heats.each do |heat|
         scores = heat.scores
-        scores_by_judge = @judges.map {|judge| scores.find {|score| score.judge == judge}&.value}
+        scores_by_judge = @judges.map {|judge| exported_score(scores.select {|score| score.judge_id == judge.id})}
         sheet << headers.zip([
           heat.number,
           heat.entry.subject.name,
@@ -312,7 +312,7 @@ class EventController < ApplicationController
 
       @heats.each do |heat|
         scores = heat.scores
-        scores_by_judge = @judges.map {|judge| scores.find {|score| score.judge == judge}&.value}
+        scores_by_judge = @judges.map {|judge| exported_score(scores.select {|score| score.judge_id == judge.id})}
         sheet << headers.zip([
           heat.number,
           heat.entry.subject.name,
@@ -338,7 +338,7 @@ class EventController < ApplicationController
 
     @judges.each do |judge|
       sheet = []
-      assignments = judge.scores.pluck(:heat_id, :value).to_h
+      assignments = judge.scores.group_by(&:heat_id).transform_values {|scores| exported_score(scores)}
 
       if Event.current.column_order == 1
         headers = [
@@ -1142,6 +1142,13 @@ private
       @reset_scores = Score.where.not(value: nil).any? || Score.where.not(comments: nil).any? ||
         Score.where.not(good: nil).any? || Score.where.not(bad: nil).any?
     end
+  end
+
+  # A judge's score for a heat, or for each of its dances: "1 / 3 / -", when the last has none yet.
+  def exported_score(scores)
+    values = scores.select(&:value).to_h {|score| [score.slot || 1, score.display_value]}
+    return if values.empty?
+    (1..values.keys.max).map {|slot| values[slot] || '-'}.join(' / ')
   end
 
   def load_index_data
