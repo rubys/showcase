@@ -207,31 +207,38 @@ const server = Bun.serve({
     }
 
     if (url.pathname.endsWith('.xlsx')) {
-      url.pathname = url.pathname.slice(0, -4) + 'json'
-      let headers = {} as Record<string, string>
-      request.headers.forEach((value, key) => {
-        if (key != 'host'  && key != "accept-encoding") headers[key] = value
-      })
+      try {
+        url.pathname = url.pathname.slice(0, -4) + 'json'
+        let headers = {} as Record<string, string>
+        request.headers.forEach((value, key) => {
+          if (key != 'host'  && key != "accept-encoding") headers[key] = value
+        })
 
-      console.log(`${chalk.green.bold('Fetching')} ${chalk.black(url.href)}`)
-      let response = await fetch(url.href, { headers, credentials: 'include'})
-      if (!response.ok) {
-        console.error(`${chalk.red.bold('Error fetching')} ${chalk.black(url.href)} ${response.status}`)
-        return response
+        console.log(`${chalk.green.bold('Fetching')} ${chalk.black(url.href)}`)
+        let response = await fetch(url.href, { headers, credentials: 'include'})
+        if (!response.ok) {
+          console.error(`${chalk.red.bold('Error fetching')} ${chalk.black(url.href)} ${response.status}`)
+          return response
+        }
+
+        console.log(`${chalk.green.bold('Converting')} ${chalk.black(url.href + ' to XLSX')}`)
+        let json = await response.json()
+        let wb = XLSX.utils.book_new()
+        for (const [name, sheet] of Object.entries(json)) {
+          const ws = XLSX.utils.json_to_sheet(sheet as any[])
+          XLSX.utils.book_append_sheet(wb, ws, name)
+        }
+
+        url.pathname = url.pathname.slice(0, -4) + 'xlsx'
+        console.log(`${chalk.green.bold('Responding')} ${chalk.black('with ' + url.href)}`)
+        return new Response(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }),
+          { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } })
+      } finally {
+        // indicate that a request has completed, and start new timeout
+        deadManSwitch = false
+        clearTimeout(timeout)
+        timeout = setTimeout(exit, TIMEOUT)
       }
-
-      console.log(`${chalk.green.bold('Converting')} ${chalk.black(url.href + ' to XLSX')}`)
-      let json = await response.json()
-      let wb = XLSX.utils.book_new()
-      for (const [name, sheet] of Object.entries(json)) {
-        const ws = XLSX.utils.json_to_sheet(sheet as any[])
-        XLSX.utils.book_append_sheet(wb, ws, name)
-      }
-
-      url.pathname = url.pathname.slice(0, -4) + 'xlsx'
-      console.log(`${chalk.green.bold('Responding')} ${chalk.black('with ' + url.href)}`)
-      return new Response(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }),
-        { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } })
     }
 
     // redirect non pdf requests back to host
