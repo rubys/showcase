@@ -150,8 +150,9 @@ class HeatsController < ApplicationController
     respond_to do |format|
       format.html
       format.pdf do
-        render_as_pdf basename: @type == 'judge' ? 'judge-heat-book' : "master-heat-book"
+        render_as_pdf basename: @type == 'judge' ? 'judge-heat-book' : "master-heat-book", typst: 'heats/book'
       end
+      format.typst { render 'heats/book' }
     end
   end
 

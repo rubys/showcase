@@ -8,7 +8,9 @@
 module TypstHelper
   TYPST = Rails.root.join('app/typst')
 
-  def typst_bundle(template, data)
+  # images: others that the template uses, from public. font: what the event chose
+  # for its headings, as CSS has it.
+  def typst_bundle(template, data, images: [], font: nil)
     data = {
       event: @event.name,
       location: @event.location.to_s.lines.map(&:strip).reject(&:empty?),
@@ -25,6 +27,13 @@ module TypstHelper
 
     TYPST.glob('fonts/*.ttf').each { |font| files[font.basename.to_s] = font.binread }
 
+    images.each { |image| files[image] = Rails.public_path.join(image).binread }
+
+    data[:heading_font] = typst_font(font)
+    Rails.public_path.glob("fonts/*.ttf").each do |file|
+      files[file.basename.to_s] = file.binread if data[:heading_font] && file.basename('.ttf').to_s.start_with?(data[:heading_font])
+    end
+
     logo = Rails.public_path.join(EventController.logo)
     if logo.file?
       data[:logo] = "logo#{logo.extname.downcase}"
@@ -33,5 +42,17 @@ module TypstHelper
 
     files['data.json'] = data.to_json
     files.transform_values { |content| Base64.strict_encode64(content) }.to_json
+  end
+
+  private
+
+  # Those in public/fonts, and one of Typst's own that's like Times. Otherwise nil.
+  def typst_font(font)
+    case font
+    when /\ABevan/ then 'Bevan'
+    when /\ABerlin Sans/ then 'Berlin Sans FB'
+    when /\AAlgerian/ then 'Algerian'
+    when /\A(Times|Georgia)/ then 'Libertinus Serif'
+    end
   end
 end
