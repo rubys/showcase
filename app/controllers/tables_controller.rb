@@ -243,10 +243,10 @@ class TablesController < ApplicationController
     respond_to do |format|
       # Check if we're changing the number and if there's a conflict
       new_number = table_params[:number].to_i
-      if new_number != @table.number && Table.exists?(number: new_number)
+      other_table = Table.find_by(option_id: @table.option_id, number: new_number) if new_number != @table.number
+      if other_table
         # Swap numbers with the existing table
         Table.transaction do
-          other_table = Table.find_by(number: new_number)
           old_number = @table.number
           
           # Temporarily set the current table to 0 to avoid uniqueness constraint

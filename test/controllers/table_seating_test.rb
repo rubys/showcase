@@ -130,4 +130,17 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     choose(other)
     assert_equal [other], Person.with_option_unassigned(@option.id).to_a
   end
+
+  test "a table takes a number that only another option's tables have" do
+    main = table(1)
+    first, second = table(2, option: @option), table(3, option: @option)
+    patch table_url(first), params: { table: { number: 1 } }
+    assert_redirected_to tables_url(option_id: @option.id)
+    assert_equal 'Table was successfully updated.', flash[:notice]
+    assert_equal [1, 1, 3], [main, first, second].map { |t| t.reload.number }
+
+    table(3)
+    patch table_url(first), params: { table: { number: 3 } }
+    assert_equal [1, 3, 1], [main, first, second].map { |t| t.reload.number }
+  end
 end
