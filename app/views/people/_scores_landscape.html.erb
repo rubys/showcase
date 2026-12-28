@@ -152,10 +152,10 @@
           <td colspan="2"></td>
           <% else %>
           <% judge_ids.each do |judge| %>
-            <td class="text-left ml-4"><span class="ml-2"><%= heat.scores.select {|score| score.judge_id == judge}.sort_by(&:slot).map(&:good).join(' | ') %></span></td>
+            <td class="text-left ml-4"><span class="ml-2"><%= heat.scores.select {|score| score.judge_id == judge}.sort_by {it.slot || 0}.map(&:good).join(' | ') %></span></td>
           <% end %>
           <% judge_ids.each do |judge| %>
-            <td class="text-left bg-gray-200"><span class="ml-2"><%= heat.scores.select {|score| score.judge_id == judge}.sort_by(&:slot).map(&:bad).join(' | ') %></span></td>
+            <td class="text-left bg-gray-200"><span class="ml-2"><%= heat.scores.select {|score| score.judge_id == judge}.sort_by {it.slot || 0}.map(&:bad).join(' | ') %></span></td>
           <% end %>
           <% end %>
         <% else %>

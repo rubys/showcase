@@ -66,6 +66,18 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "scores can have feedback from before and after a heat had slots" do
+    Event.current.update! open_scoring: '&', closed_scoring: '&'
+    heat = heats(:one)
+    heat.scores.destroy_all
+    heat.scores.create! judge: people(:Judy), good: 'F'
+    heat.scores.create! judge: people(:Judy), good: 'P', slot: 1
+
+    get scores_person_url(heat.entry.subject)
+    assert_response :success
+    assert_select 'td', text: 'F | P'
+  end
+
   test "should create person" do
     assert_difference("Person.count") do
       post people_url, params: { person: { age_id: @person.age_id, back: 301, level_id: @person.level_id, name: 'Fred Astaire', role: @person.role, studio_id: @person.studio_id, type: @person.type, exclude_id: '' } }
