@@ -136,7 +136,8 @@ const server = Bun.serve({
     }
 
     if (url.pathname.match(/\/env(\.\w+)?$/)) {
-      // Build HTML page showing request and environment information
+      // Build HTML page showing request and server configuration.  Anybody can
+      // see this page, so leave out environment variables: they can include secrets.
       const requestInfo = {
         method: request.method,
         url: request.url,
@@ -181,14 +182,6 @@ const server = Bun.serve({
   <table>
     <tr><th>Header</th><th>Value</th></tr>
     ${Object.entries(requestInfo.headers).map(([key, value]) => 
-      `<tr><td class="key">${key}</td><td>${value}</td></tr>`
-    ).join('')}
-  </table>
-
-  <h2>Environment Variables</h2>
-  <table>
-    <tr><th>Variable</th><th>Value</th></tr>
-    ${Object.entries(process.env).sort().map(([key, value]) => 
       `<tr><td class="key">${key}</td><td>${value}</td></tr>`
     ).join('')}
   </table>
