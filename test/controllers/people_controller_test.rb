@@ -40,6 +40,17 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "the totals for a professional's couples leave out their own heats" do
+    arthur = people(:Arthur)
+    entry = Entry.joins(:heats).where.not(lead: arthur).where.not(follow: arthur).where(heats: { number: 1.. }).first
+    entry.update_columns(instructor_id: arthur.id)
+
+    get heats_person_url(arthur)
+    couples = css_select('table').find { |table| table.at_css('thead td').text.include? '- Couples' }
+    listed = couples.css('tbody tr.text-sm').count { |row| !row['class'].include?('line-through') }
+    assert_equal listed, couples.css('tbody tr').last.text.scan(/\d+/).sum(&:to_i)
+  end
+
   test "should get individual heat sheet" do
     get heats_person_url(@person)
     assert_response :success

@@ -149,7 +149,7 @@ body {
   </tr>
   </thead>
   <tbody>
-  <% heatlist = @heatlist[person] %>
+  <% count.transform_values! { 0 } %>
   <% valid_heats.each do |number, heat| %>
     <% count[heat.category] += 1 if heat.number > 0 %>
     <% ballrooms = heat.dance_category&.ballrooms || @ballrooms %>
