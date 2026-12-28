@@ -72,7 +72,7 @@ class Person < ApplicationRecord
         AND package_includes.option_id = #{option_id.to_i}
     SQL
     .where(<<-SQL)
-      (person_options.option_id = #{option_id.to_i} OR package_includes.option_id = #{option_id.to_i})
+      NOT (people.id = 0 AND people.name = 'Nobody') AND (person_options.option_id = #{option_id.to_i} OR package_includes.option_id = #{option_id.to_i})
       AND NOT EXISTS (SELECT 1 FROM person_options seated WHERE seated.person_id = people.id
         AND seated.option_id = #{option_id.to_i} AND seated.table_id IS NOT NULL)
     SQL

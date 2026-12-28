@@ -176,4 +176,22 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_equal [@studio.name], offered.call
   end
+
+  test "judges and others who have an option are among those without a table" do
+    staff = Studio.find_by(id: 0) || Studio.create!(id: 0, name: 'Event Staff')
+    judge = Person.create!(name: 'Dines, Judge', type: 'Judge', studio: staff)
+    choose(judge)
+    choose(Person.find_by(id: 0) || Person.create!(id: 0, name: 'Nobody', type: 'Placeholder', studio: staff))
+    assert_equal [judge], Person.with_option_unassigned(@option.id).to_a
+    get tables_url(option_id: @option.id)
+    assert_select 'li', 'Dines, Judge (Event Staff) - Judge'
+    get new_table_url(option_id: @option.id)
+    assert_select 'select[name="table[studio_id]"] option', 'Event Staff'
+    [0, 1].each do |more|
+      post tables_url, params: { table: { number: 1, option_id: @option.id, studio_id: 0, create_additional_tables: more } }
+      assert_equal [judge], Table.find_by(option: @option).person_options.map(&:person)
+      Table.destroy_all
+      PersonOption.update_all(table_id: nil)
+    end
+  end
 end

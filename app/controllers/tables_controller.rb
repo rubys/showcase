@@ -45,10 +45,9 @@ class TablesController < ApplicationController
     # Get unassigned people (students, professionals, guests)
     if @option
       # For option tables, get people who have this option but no table assignment
-      # Include Event Staff (Officials) for option tables since they can attend dinners/lunches
+      # Include Event Staff for option tables since they can attend dinners/lunches
       @unassigned_people = Person.includes(:studio)
                                  .with_option_unassigned(@option.id)
-                                 .where(type: ['Student', 'Professional', 'Guest', 'Official'])
                                  .order('studios.name, people.name')
     else
       # For main event tables, get people without any table assignment
@@ -891,9 +890,9 @@ class TablesController < ApplicationController
     
     if table.option_id
       # Get unassigned people from the studio who have this option
-      # Include Officials (Event Staff) for option tables
+      # Include Event Staff for option tables
       unassigned_people = Person.with_option_unassigned(table.option_id)
-                                .where(studio_id: studio_id, type: ['Student', 'Professional', 'Guest', 'Official'])
+                                .where(studio_id: studio_id)
                                 .by_name
                                 .limit(available_seats)
       
@@ -951,7 +950,7 @@ class TablesController < ApplicationController
     if first_table.option_id
       # For option tables
       all_people = Person.with_option_unassigned(first_table.option_id)
-                         .where(studio_id: studio_ids, type: ['Student', 'Professional', 'Guest', 'Official'])
+                         .where(studio_id: studio_ids)
                          .order('studio_id, name')
     else
       # For main event tables
@@ -1061,7 +1060,6 @@ class TablesController < ApplicationController
       # Include Event Staff for option tables
       studios = Studio.joins(:people)
                       .merge(Person.with_option_unassigned(option_id))
-                      .where(people: { type: ['Student', 'Professional', 'Guest', 'Official'] })
     else
       studios = Studio.joins(:people)
                       .where(people: { table_id: nil, type: ['Student', 'Professional', 'Guest'] })
