@@ -1309,19 +1309,16 @@ module TableAssigner
       break if found_space
     end
     
+    # More tables than fit in a row go where there's room, one after another
+    unless found_space
+      groups.each { |group| place_single_table(group, positions, max_cols, created_tables) }
+      return
+    end
+    
     # Place tables linearly
     groups.each_with_index do |group, idx|
-      col = start_col + idx
-      if col < max_cols
-        positions << [start_row, col]
-        created_tables << create_table_at_position(group, start_row, col)
-      else
-        # Wrap to next row if needed
-        start_row += 1
-        col = idx - max_cols
-        positions << [start_row, col]
-        created_tables << create_table_at_position(group, start_row, col)
-      end
+      positions << [start_row, start_col + idx]
+      created_tables << create_table_at_position(group, start_row, start_col + idx)
     end
   end
 

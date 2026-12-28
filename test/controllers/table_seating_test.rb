@@ -40,4 +40,22 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     post assign_tables_url
     assert nobody.reload.table_id
   end
+
+  test "a studio, with its pairs, that needs more tables than fit in a row" do
+    @event.update!(table_size: 2)
+    other = Studio.create!(name: 'Pair of It')
+    third = Studio.create!(name: 'Another Pair')
+    [other, third].each { |studio| StudioPair.create!(studio1: @studio, studio2: studio) }
+    guests(17)
+    guests(6, studio: other)
+    guests(2, studio: third)
+    table(99, row: 0, col: 3, locked: true)
+    [assign_tables_url, pack_tables_url].each do |url|
+      post url
+      assert_redirected_to tables_url
+      assert_empty Table.where(col: ...0).or(Table.where(col: 8..)), url
+      assert_equal Table.count, Table.distinct.pluck(:row, :col).size, url
+      assert_empty Person.where(table_id: nil).where.not(id: 0), url
+    end
+  end
 end
