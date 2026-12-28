@@ -17,6 +17,20 @@ OptionParser.new do |opts|
   end
 end.parse!(ARGV)
 
+# Is there an event in this file? A visit to an event without one leaves an empty
+# file. One that can't be read now, such as while it's being written, counts.
+def event?(database)
+  return false unless File.size?(database)
+  db = SQLite3::Database.new(database, readonly: true)
+  db.get_first_value("SELECT count(*) FROM events") > 0
+rescue SQLite3::SQLException # no such table
+  false
+rescue SQLite3::Exception
+  true
+ensure
+  db&.close
+end
+
 migrations = Dir["db/migrate/2*"].map {|name| name[/\d+/]}
 
 git_path = File.realpath(File.expand_path('..', __dir__))
@@ -39,7 +53,8 @@ if missing_env.empty?
     access_key_id: ENV['AWS_ACCESS_KEY_ID'],
     secret_access_key: ENV['AWS_SECRET_ACCESS_KEY'],
     endpoint: ENV['AWS_ENDPOINT_URL_S3'],
-    force_path_style: true
+    force_path_style: true,
+    retry_limit: 5 # a new region downloads all of its events
   )
 
   bucket_name = ENV.fetch('BUCKET_NAME', 'showcase')
@@ -60,6 +75,8 @@ if ENV['FLY_REGION']
   end
 end
 
+failed = []
+
 ARGV.each do |database|
   db_name = File.basename(database)
   lock_file = database.sub('.sqlite3', '.lock')
@@ -76,9 +93,9 @@ ARGV.each do |database|
             actual_mtime = nil
           end
           
-          local_mtime = File.exist?(database) ? File.mtime(database) : nil
+          local_mtime = event?(database) ? File.mtime(database) : nil
 
-          if !local_mtime || (actual_mtime && actual_mtime.to_i > local_mtime.to_i) || File.size(database) == 0
+          if !local_mtime || (actual_mtime && actual_mtime.to_i > local_mtime.to_i)
             # Try to download from S3
             response = s3_client.get_object(bucket: bucket_name, key: "db/#{db_name}")
 
@@ -104,7 +121,11 @@ ARGV.each do |database|
         rescue Aws::S3::Errors::NoSuchKey
           puts "Database #{db_name} not found in S3"
         rescue => e
-          puts "Error downloading #{db_name} from S3: #{e.message}"
+          # There may well be an event there. Making a new one here, or migrating an
+          # old one, would be newer than it, and be uploaded in its place.
+          puts "Error downloading #{db_name} from S3, leaving it alone: #{e.message}"
+          failed << db_name
+          next
         end
       else
         puts "S3 environment variables not configured, skipping S3 download"
@@ -130,8 +151,7 @@ ARGV.each do |database|
         system 'bin/rails db:prepare'
 
         # not sure why this is needed...
-        count = `sqlite3 #{database} "select count(*) from events"`.to_i
-        system 'bin/rails db:seed' if count == 0
+        system 'bin/rails db:seed' unless event?(database)
 
         # avoid throttling
         sleep 1 if ENV['FLY_REGION'] && ARGV.length > 1
@@ -157,4 +177,9 @@ ARGV.each do |database|
   end
 
   File.unlink(lock_file) if File.exist?(lock_file)
+end
+
+unless failed.empty?
+  puts "Not prepared: #{failed.join(', ')}"
+  exit 1
 end

@@ -280,6 +280,21 @@ def dbdate(filename, dbpath)
   end
 end
 
+# Is there an event in this database? A visit to an event whose database isn't here,
+# such as after a download that failed, leaves an empty one. One that can't be read
+# now, such as while it's being written, counts.
+def event?(path)
+  return false unless File.size?(path)
+  db = SQLite3::Database.new(path, readonly: true)
+  db.get_first_value("SELECT count(*) FROM events") > 0
+rescue SQLite3::SQLException # no such table
+  false
+rescue SQLite3::Exception
+  true
+ensure
+  db&.close
+end
+
 # Get metadata for S3 objects under the "db/" prefix.
 #
 # When --index-only/--only restricts the sync to specific databases, head_object
@@ -471,7 +486,10 @@ expected_databases.each do |db_name|
     
   elsif local_mtime_seconds > s3_mtime_seconds
     # Local is newer (or S3 doesn't exist) - upload (if allowed)
-    if allow_upload
+    if s3_exists && tenant_name != 'index' && !event?(local_path)
+      skipped << db_name
+      puts "Skip upload (no event in it, and there's one in S3): #{db_name}"
+    elsif allow_upload
       uploads << { name: db_name, local_mtime: local_mtime, s3_mtime: s3_exists ? s3_mtime : nil }
       
       action_type = s3_exists ? "Upload" : "Upload (new)"
