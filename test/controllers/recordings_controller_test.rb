@@ -45,4 +45,40 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to recordings_url
   end
+
+  test "a student hears what was recorded for them, with the link from their page" do
+    student = @recording.heat.entry.follow
+    Event.current.update!(judge_recordings: true)
+    upload
+
+    get person_url(student)
+    link = css_select('a').find { |a| a.text == 'Recordings' }['href']
+    get link
+
+    assert_response :success
+    assert_select 'h1', "Recordings for #{student.display_name}"
+    assert_select 'audio source', count: 1
+    # The code on the page is for the student's own device
+    assert_equal student.id, RecordingsController.new.send(:decode_student_token, css_select('[title]').last['title'].split('/').last)
+  end
+
+  test "a student's link stops working after a month, and a made-up one never does" do
+    link = student_recordings_path(RecordingsController.encode_student_token(people(:student_one).id))
+    travel 29.days
+    get link
+    assert_response :success
+    travel 2.days
+    get link
+    assert_redirected_to root_path
+
+    get student_recordings_path('made-up')
+    assert_redirected_to root_path
+  end
+
+  private
+
+  def upload
+    post upload_recording_url(judge_id: people(:Judy).id, heat_id: @recording.heat_id), params: "\x00\x00\x00\x18ftypmp42sound".b,
+      headers: { 'CONTENT_TYPE' => 'audio/mp4;codecs=opus' }
+  end
 end

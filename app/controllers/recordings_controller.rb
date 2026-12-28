@@ -244,7 +244,8 @@ class RecordingsController < ApplicationController
     def decode_student_token(token)
       encryptor = ActiveSupport::MessageEncryptor.new(Rails.application.secret_key_base[0, 32])
       encrypted = Base64.urlsafe_decode64(token)
-      decrypted = encryptor.decrypt_and_verify(encrypted)
+      # As JSON, its keys are strings
+      decrypted = encryptor.decrypt_and_verify(encrypted).with_indifferent_access
       
       # Add timestamp validation for additional security (tokens expire after 30 days)
       # Handle both old tokens (without timestamp) and new tokens (with timestamp)
