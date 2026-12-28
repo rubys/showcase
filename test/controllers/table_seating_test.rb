@@ -161,4 +161,19 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     post tables_url, params: { table: { number: '' } }
     assert_response :unprocessable_content
   end
+
+  test "a refused table for an option offers the studios of those who have the option" do
+    guest, = guests(1)
+    table(1, option: @option)
+    guests(1, studio: Studio.create!(name: 'Not Coming'))
+    choose(guest)
+    offered = -> { css_select('select[name="table[studio_id]"] option').map(&:text).drop(1) }
+    post tables_url, params: { table: { number: 1, option_id: @option.id } }
+    assert_response :unprocessable_content
+    assert_equal [@studio.name], offered.call
+
+    patch table_url(table(2, option: @option)), params: { table: { number: '' } }
+    assert_response :unprocessable_content
+    assert_equal [@studio.name], offered.call
+  end
 end

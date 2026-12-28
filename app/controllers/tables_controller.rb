@@ -138,61 +138,12 @@ class TablesController < ApplicationController
     @table.number = (Table.where(option_id: @option&.id).maximum(:number) || 0) + 1
     
     # Get studios that have unassigned people
-    if @option
-      # For option tables, get studios with people who have this option but no table
-      # Include Event Staff for option tables
-      @studios_with_unassigned = Studio.joins(:people)
-                                       .merge(Person.with_option_unassigned(@option.id))
-                                       .where(people: { type: ['Student', 'Professional', 'Guest', 'Official'] })
-                                       .distinct
-                                       .by_name
-                                       .pluck(:id, :name)
-    else
-      # For main event tables, get studios with unassigned people
-      @studios_with_unassigned = Studio.joins(:people)
-                                       .where(people: { table_id: nil, type: ['Student', 'Professional', 'Guest'] })
-                                       .where.not(id: 0)  # Exclude Event Staff
-                                       .distinct
-                                       .by_name
-                                       .pluck(:id, :name)
-    end
+    @studios_with_unassigned = studios_with_unassigned(@option&.id)
   end
 
   # GET /tables/1/edit
   def edit
-    # Check if table has capacity for more people
-    table_size = @table.computed_table_size
-    if @table.option_id
-      # For option tables, count people through person_options
-      current_people_count = @table.person_options.count
-    else
-      # For main event tables, count people directly
-      current_people_count = @table.people.count
-    end
-    
-    # Get studios with unassigned people
-    if @table.option_id
-      # For option tables, get studios with people who have this option but no table
-      @studios_with_unassigned = Studio.joins(:people)
-                                       .merge(Person.with_option_unassigned(@table.option_id))
-                                       .where(people: { type: ['Student', 'Professional', 'Guest', 'Official'] })
-                                       .distinct
-                                       .by_name
-                                       .pluck(:id, :name)
-    else
-      # For main event tables, get studios with unassigned people
-      @studios_with_unassigned = Studio.joins(:people)
-                                       .where(people: { table_id: nil, type: ['Student', 'Professional', 'Guest'] })
-                                       .where.not(id: 0)  # Exclude Event Staff
-                                       .distinct
-                                       .by_name
-                                       .pluck(:id, :name)
-    end
-    
-    # Set available seats if table has capacity
-    if current_people_count < table_size
-      @available_seats = table_size - current_people_count
-    end
+    set_available_seats
   end
 
   # POST /tables or /tables.json
@@ -225,12 +176,7 @@ class TablesController < ApplicationController
         format.json { render :show, status: :created, location: @table }
       else
         # Reload studio data for the form in case of errors
-        @studios_with_unassigned = Studio.joins(:people)
-                                         .where(people: { table_id: nil, type: ['Student', 'Professional', 'Guest'] })
-                                         .where.not(id: 0)
-                                         .distinct
-                                         .by_name
-                                         .pluck(:id, :name)
+        @studios_with_unassigned = studios_with_unassigned(@table.option_id)
         
         format.html { render :new, status: :unprocessable_content }
         format.json { render json: @table.errors, status: :unprocessable_content }
@@ -301,26 +247,7 @@ class TablesController < ApplicationController
         format.html { redirect_to tables_path(option_id: @table.option_id), notice: notice_msg }
         format.json { render :show, status: :ok, location: @table }
       else
-        # Reload studio data for the form in case of errors
-        table_size = @table.size || Event.current&.table_size || 10
-        table_size = 10 if table_size.nil? || table_size.zero?
-        if @table.option_id
-          # For option tables, count people through person_options
-          current_people_count = @table.person_options.count
-        else
-          # For main event tables, count people directly
-          current_people_count = @table.people.count
-        end
-        
-        if current_people_count < table_size
-          @studios_with_unassigned = Studio.joins(:people)
-                                           .where(people: { table_id: nil, type: ['Student', 'Professional', 'Guest'] })
-                                           .where.not(id: 0)
-                                           .distinct
-                                           .by_name
-                                           .pluck(:id, :name)
-          @available_seats = table_size - current_people_count
-        end
+        set_available_seats
         
         format.html { render :edit, status: :unprocessable_content }
         format.json { render json: @table.errors, status: :unprocessable_content }
@@ -1107,6 +1034,43 @@ class TablesController < ApplicationController
 
 
   
+  # Who could be added to a table, and how many of them
+  def set_available_seats
+    # Check if table has capacity for more people
+    table_size = @table.computed_table_size
+    if @table.option_id
+      # For option tables, count people through person_options
+      current_people_count = @table.person_options.count
+    else
+      # For main event tables, count people directly
+      current_people_count = @table.people.count
+    end
+    
+    # Get studios with unassigned people
+    @studios_with_unassigned = studios_with_unassigned(@table.option_id)
+    
+    # Set available seats if table has capacity
+    if current_people_count < table_size
+      @available_seats = table_size - current_people_count
+    end
+  end
+
+  # The studios of those who don't have a table: at an option's tables if there is one, otherwise at the main ones
+  def studios_with_unassigned(option_id)
+    if option_id
+      # Include Event Staff for option tables
+      studios = Studio.joins(:people)
+                      .merge(Person.with_option_unassigned(option_id))
+                      .where(people: { type: ['Student', 'Professional', 'Guest', 'Official'] })
+    else
+      studios = Studio.joins(:people)
+                      .where(people: { table_id: nil, type: ['Student', 'Professional', 'Guest'] })
+                      .where.not(id: 0)  # Exclude Event Staff
+    end
+    
+    studios.distinct.by_name.pluck(:id, :name)
+  end
+
   # Use callbacks to share common setup or constraints between actions.
     def set_table
       @table = Table.find(params.expect(:id))
