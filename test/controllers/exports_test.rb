@@ -28,4 +28,13 @@ class ExportsTest < ActionDispatch::IntegrationTest
     Score.create! judge: @judge, heat: @heat, comments: 'Nice'
     assert_equal [['Follow, Fay', studios(:two).name]], comments.map { |row| row.values_at('Student', 'Studio') }
   end
+
+  test "comments on all that a student danced in a category" do
+    category = Category.first
+    Score.create! judge: @judge, heat_id: -category.id, person: people(:Kathryn), comments: 'All good'
+    Score.create! judge: @judge, heat: @heat, comments: 'Nice'
+    row = comments.first
+    assert_equal [nil, category.name, people(:Kathryn).name, nil, people(:Kathryn).studio.name, 'Marks, Jo', 'All good'], row.values
+    assert_operator comments.length, :>, 1
+  end
 end

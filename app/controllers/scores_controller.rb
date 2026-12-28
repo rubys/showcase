@@ -1802,8 +1802,14 @@ class ScoresController < ApplicationController
   end
 
   def comments
-    @comments = Score.includes(:judge, heat: {entry: [lead: :studio, follow: :studio]}).where.not(comments: nil).
+    @comments = Score.includes(:judge, :person, heat: {entry: [lead: :studio, follow: :studio]}).where.not(comments: nil).
       map do |score|
+        # for all of a category, rather than for a heat
+        if score.category_score?
+          category = Category.find_by(id: score.actual_category_id)
+          next [[nil, category&.name, score.person&.name, nil, score.person&.studio&.name, score.judge.name, score.comments]]
+        end
+
         scores = []
 
         if score.heat.entry.lead.type == 'Student'
@@ -1815,7 +1821,7 @@ class ScoresController < ApplicationController
         end
 
         scores
-      end.flatten(1).sort
+      end.flatten(1).sort_by { |row| [row.first || 0, *row.drop(1).map(&:to_s)] }
 
     respond_to do |format|
       format.html
