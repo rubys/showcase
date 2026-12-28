@@ -440,6 +440,11 @@ class PrintableInvoiceTest < ActiveSupport::TestCase
 
     # Should appear in other_charges
     assert @invoices[@studio][:other_charges].any?
+
+    # but not once it's scratched
+    heat.update_columns(number: -heat.number.abs)
+    generate_invoice([@studio], false, nil)
+    assert_empty @invoices[@studio][:other_charges]
   end
 
   private

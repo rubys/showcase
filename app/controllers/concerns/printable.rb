@@ -1283,6 +1283,7 @@ module Printable
         studio_formations = Heat.joins(entry: :instructor)
           .where(category: "Solo", entries: { lead_id: 0, follow_id: 0 }, people: { studio_id: studio.id })
         studio_formations.each do |heat|
+          next if heat.number < 0
           cost = @event.studio_formation_cost || 0
           cost = @event.pro_solo_cost || 0 if heat.solo.formations.all? {|formation| formation.person.type == "Professional"}
           other_charges["#{heat.dance.name} Formation"] ||= {entries: 1, count: 1, cost: cost}
