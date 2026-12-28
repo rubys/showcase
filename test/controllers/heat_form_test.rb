@@ -125,4 +125,23 @@ class HeatFormTest < ActionDispatch::IntegrationTest
     changed = save_form(heat, dance_id: two.first.id)
     assert_equal [two.last.id, 0], [changed.dance_id, changed.number]
   end
+
+  test "limits count what each student dances" do
+    @event.update!(dance_limit: 2)
+    teacher = person('Terry', 'Professional')
+    3.times { |i| heat("Other #{i}", lead: teacher, dance: @tango) }
+    heat = heat(lead: teacher)
+    Heat.create!(entry: heat.entry, dance: @tango, category: 'Closed', number: 6)
+    Heat.create!(entry: heat.entry, dance: @tango, category: 'Closed', number: -7)
+    assert_equal @tango, save_form(heat, dance_id: @tango.id).dance
+
+    another = Heat.create!(entry: heat.entry, dance: @waltz, category: 'Closed', number: 8)
+    assert_equal @waltz, save_form(another, dance_id: @tango.id).dance
+    assert_response :unprocessable_content
+    assert_select '#error_explanation li', 'Dance limit of 2 reached for Closed.'
+
+    # Closed or open, it's the same number of them
+    @event.update!(heat_range_cat: 1)
+    assert_equal 'Open', save_form(heat, category: 'Open').category
+  end
 end

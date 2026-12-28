@@ -478,39 +478,23 @@ class HeatsController < ApplicationController
 
     if moved
       params[:heat][:number] = 0
-      dance_limit = Event.current.dance_limit
-      if dance_limit
-        @heat.dance_id = params[:heat][:dance_id].to_i
-        @heat.category = params[:heat][:category]
-        count = 0
+      dance = Dance.find_by(id: params[:heat][:dance_id])
+      category = params[:heat][:category]
 
-        dance = Dance.find(@heat.dance_id)
-        # Override limit to 1 for semi_finals dances
-        effective_limit = dance&.semi_finals ? 1 : (dance&.limit || dance_limit)
+      # Combined open and closed heats have one limit, so it's no more of them
+      same = @heat.dance_id == dance&.id && self.class.effective_category(@heat.category) == self.class.effective_category(category)
 
-        entry = @heat.entry
-        combine_open_closed = Event.current.heat_range_cat == 1
+      if dance && !same
+        # As when changing an entry
+        override = Dance.where.not(limit: nil).any?
+        over = [@heat.entry.lead, @heat.entry.follow].select {|person| person.type == 'Student' || override}.lazy.
+          filter_map {|person| self.class.check_limit_violation(person.id, dance, category, additional_heats: 1)}.first
 
-        if combine_open_closed && %w(Open Closed).include?(@heat.category)
-          # When combining open/closed, count both categories together
-          entries = Entry.where(lead_id: entry.follow_id).or(Entry.where(follow_id: entry.follow_id)).pluck(:id)
-          count = Heat.where(entry_id: entries, dance_id: @heat.dance_id, category: %w(Open Closed)).count
-
-          entries = Entry.where(lead_id: entry.lead_id).or(Entry.where(follow_id: entry.lead_id)).pluck(:id)
-          count = [count, Heat.where(entry_id: entries, dance_id: @heat.dance_id, category: %w(Open Closed)).count].max
-        else
-          # Original logic for separate counting
-          entries = Entry.where(lead_id: entry.follow_id).or(Entry.where(follow_id: entry.follow_id)).pluck(:id)
-          count = Heat.where(entry_id: entries, dance_id: @heat.dance_id, category: @heat.category).count
-
-          entries = Entry.where(lead_id: entry.lead_id).or(Entry.where(follow_id: entry.lead_id)).pluck(:id)
-          count = [count, Heat.where(entry_id: entries, dance_id: @heat.dance_id, category: @heat.category).count].max
-        end
-
-        if count >= effective_limit
-          limit_text = dance&.semi_finals ? "1 (scrutineering)" : effective_limit.to_s
-          category_text = combine_open_closed && %w(Open Closed).include?(@heat.category) ? "Open/Closed" : @heat.category
-          @heat.errors.add(:dance_id, "limit of #{limit_text} reached for #{category_text}.")
+        if over
+          limit_text = dance.semi_finals ? "1 (scrutineering)" : over[:limit].to_s
+          @heat.dance_id = dance.id
+          @heat.category = category
+          @heat.errors.add(:dance_id, "limit of #{limit_text} reached for #{over[:category]}.")
         end
       end
     end
