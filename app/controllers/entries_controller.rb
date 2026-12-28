@@ -197,13 +197,15 @@ class EntriesController < ApplicationController
 
     Entry.transaction do
       update_heats(entry, new: true)
+      raise ActiveRecord::Rollback if @entry.errors.any?
+    end
 
-      if @entry.errors.any?
-        entries = @entries
-        setup_new_form
-        @entries = entries
-        return render :edit, status: :unprocessable_content
-      end
+    if @entry.errors.any?
+      # A couple who have an entry already are shown that one
+      entries = @entries
+      @entry.persisted? ? setup_edit_form : setup_new_form
+      @entries = entries
+      return render :edit, status: :unprocessable_content
     end
 
     respond_to do |format|
@@ -270,14 +272,7 @@ class EntriesController < ApplicationController
     if @entry.errors.any? || (replace && replace != @entry && !replace.valid?)
       # Need to set up the form variables without losing errors
       entries = @entries
-      form_init(params[:entry][:primary], @entry)
-      agenda_init
-
-      partner = @entry.partner(@person)
-      @partner = partner.id
-      @age = @entry.age_id
-      @level = @entry.level_id
-      @next = params[:next]
+      setup_edit_form
 
       # Restore the entries that were tallied during update_heats
       @entries = entries
@@ -504,6 +499,16 @@ class EntriesController < ApplicationController
       params.require(:entry).permit(:count, :dance_id, :lead_id, :follow_id, :studio_id)
     end
 
+    def setup_edit_form
+      form_init(params[:entry][:primary], @entry)
+      agenda_init
+
+      @partner = @entry.partner(@person).id
+      @age = @entry.age_id
+      @level = @entry.level_id
+      @next = params[:next]
+    end
+
     def setup_new_form
       form_init(params[:primary])
       agenda_init
@@ -655,6 +660,7 @@ class EntriesController < ApplicationController
           heats = @entries[category][dance.id] || []
           was = new ? 0 : heats.count {|heat| heat.number >= 0}
           wants = entry[:entries][category][dance.id.to_s].to_i
+          total = wants + (new ? before.dig(category, dance.id) || 0 : 0)
 
           if wants != was
             # Check for dance limit violations using the new concern
@@ -694,11 +700,11 @@ class EntriesController < ApplicationController
                 category_text = violation[:category]
                 @entry.errors.add(:base, :dance_limit_exceeded,
                   message: "#{dance.name} #{category_text} heats are limited to #{limit_text}.")
-                @entries[category][dance.id] = [Heat.new(number: 9999)] * wants
+                @entries[category][dance.id] = [Heat.new(number: 9999)] * total
                 next
               elsif @entry.errors.any?
                 # no additional error, but we need to update the entries to match the form
-                @entries[category][dance.id] = [Heat.new(number: 9999)] * wants
+                @entries[category][dance.id] = [Heat.new(number: 9999)] * total
                 next
               end
             end

@@ -117,4 +117,21 @@ class HeatLimitsTest < ActionDispatch::IntegrationTest
     assert_equal 422, add.(2)
     assert_equal 302, add.(1)
   end
+
+  test "what's refused for a couple who have an entry shows that entry, and saves nothing" do
+    @event.update!(dance_limit: 3)
+    person = both(2, 0)
+    # First in the menu of partners
+    Person.create!(name: 'Aaa, Limits', studio: studios(:one), type: 'Professional', role: 'Follower', back: Person.maximum(:back) + 1)
+    entry, other = @entries.first, Dance.order(:id).first
+    Event.current = nil
+    assert_no_difference 'Heat.count' do
+      post entries_url, params: { entry: { primary: person.id, partner: entry.follow_id, role: 'Leader', age: ages(:one).id, level: levels(:one).id, entries: { Open: { other.id => 1, @dance.id => 2 } } } }
+    end
+    assert_response :unprocessable_content
+    assert_select "form#entry-form[action='#{entry_path(entry)}']"
+    assert_select 'select[name="entry[partner]"] option[selected]', entry.follow.display_name
+    # What there would be, to be put right
+    assert_select %(input[name="entry[entries][Open][#{@dance.id}]"][value="4"])
+  end
 end
