@@ -119,8 +119,9 @@ class HeatsController < ApplicationController
     respond_to do |format|
       format.html
       format.pdf do
-        render_as_pdf basename: "djlist"
+        render_as_pdf basename: "djlist", typst: 'heats/djlist'
       end
+      format.typst { render 'heats/djlist' }
     end
   end
 

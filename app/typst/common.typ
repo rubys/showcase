@@ -72,3 +72,19 @@
 #let foot(..cells) = cells.pos().map(cell => table.cell(
   inset: (x: 5pt, y: 5pt), fill: white, stroke: (top: 0.6pt + muted), strong(cell)))
 #let striped = (_, y) => if y > 0 and calc.even(y) { shade }
+
+// What a list is, and of which event.
+#let titled(name) = block(width: 100%, below: 1.6em, grid(
+  columns: (1fr, auto), column-gutter: 1em, align: (left + horizon, right + horizon),
+  {
+    heading(level: 1, name)
+    block(above: 0.9em, text(fill: muted, (data.event, data.date).filter(it => it != none).join(" · ")))
+  },
+  if "logo" in data { image(data.logo, height: 3.2em, alt: "") },
+))
+
+// A box in a list, on one page unless it's long.
+#let card(long: false, body) = block(width: 100%, breakable: long, above: 0pt, below: 0.8em, inset: 7pt, radius: 3pt, stroke: 0.5pt + faint, body)
+
+// A name at the start of a line, and something about it at the end.
+#let beside(name, about) = grid(columns: (1fr, auto), column-gutter: 0.6em, name, if about != none { text(0.9em, fill: muted, about) })

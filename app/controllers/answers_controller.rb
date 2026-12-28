@@ -12,7 +12,8 @@ class AnswersController < ApplicationController
 
     respond_to do |format|
       format.html
-      format.pdf { render_as_pdf basename: "question-answers" }
+      format.pdf { render_as_pdf basename: "question-answers", typst: 'answers/report' }
+      format.typst { render 'answers/report' }
     end
   end
 

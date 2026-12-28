@@ -394,8 +394,9 @@ class TablesController < ApplicationController
     respond_to do |format|
       format.html
       format.pdf do
-        render_as_pdf basename: "table-list"
+        render_as_pdf basename: "table-list", typst: 'tables/list'
       end
+      format.typst { render 'tables/list' }
     end
   end
   
@@ -504,8 +505,9 @@ class TablesController < ApplicationController
     respond_to do |format|
       format.html
       format.pdf do
-        render_as_pdf basename: "tables-by-studio"
+        render_as_pdf basename: "tables-by-studio", typst: 'tables/by_studio'
       end
+      format.typst { render 'tables/by_studio' }
     end
   end
 

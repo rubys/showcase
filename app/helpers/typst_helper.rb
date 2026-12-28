@@ -11,6 +11,7 @@ module TypstHelper
   # images: others that the template uses, from public unless it's a full path. font: what the event chose
   # for its headings, as CSS has it.
   def typst_bundle(template, data, images: [], font: nil)
+    @event ||= Event.current
     data = {
       event: @event.name,
       location: @event.location.to_s.lines.map(&:strip).reject(&:empty?),

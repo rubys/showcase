@@ -6,7 +6,7 @@
 
 <% if person.type == 'DJ' || (person.type == 'Emcee' && Person.where(type: 'DJ').count == 0) %>
 <%= link_to 'Solos', djlist_solos_path, class: "btn-purple" %>
-<%= link_to 'Dance list', djlist_heats_path(as_pdf), class: "btn-blue" %>
+<%= link_to 'Dance list', djlist_heats_path(as_pdf(typst: true)), class: "btn-blue" %>
 <% end %>
 </div>
 <% end %>
