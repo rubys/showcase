@@ -642,7 +642,7 @@ class EntriesController < ApplicationController
       tally_entry(shown)
 
       dance_limit = Event.current.dance_limit
-      dance_override = Dance.where.not(limit: nil).any?
+      dance_override = self.class.custom_limits?
 
       @total = 0
       %w(Closed Open Multi Solo).each do |category|
@@ -663,7 +663,7 @@ class EntriesController < ApplicationController
               # Check limit for both lead and follow if they are students
               violations = []
 
-              if @entry.lead.type == 'Student' || dance_override
+              if self.class.limited?(@entry.lead, dance_override)
                 violation = self.class.check_limit_violation(
                   @entry.lead_id, dance, category,
                   additional_heats: additional_heats,
@@ -672,7 +672,7 @@ class EntriesController < ApplicationController
                 violations << violation if violation
               end
 
-              if @entry.follow.type == 'Student' || dance_override
+              if self.class.limited?(@entry.follow, dance_override)
                 violation = self.class.check_limit_violation(
                   @entry.follow_id, dance, category,
                   additional_heats: additional_heats,

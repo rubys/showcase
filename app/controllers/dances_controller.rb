@@ -183,6 +183,8 @@ class DancesController < ApplicationController
     # Get dance limit information
     @dance_limit = @dance.effective_limit
     @overall_limit = Event.current.dance_limit
+    @custom_limits = self.class.custom_limits?
+    @people_with_heats.each {|item| item[:limit] = @dance_limit if self.class.limited?(item[:person], @custom_limits)}
 
     # Get count of unique heat numbers for this dance (Closed/Open only)
     @unique_heats = Heat.joins(:dance)

@@ -52,7 +52,7 @@ class HeatLimitsTest < ActionDispatch::IntegrationTest
   test "equals are listed in order" do
     get limits_heats_url
     rows = css_select('tbody tr').map { |row| row.css('td').first(3).map { |cell| cell.text.strip } }.select { |row| row[1] == @dance.name }
-    assert_equal 80, rows.length
+    assert_equal 40, rows.length
     assert_equal rows.sort_by { |name, _, category| [name, category] }, rows
 
     get heats_dance_url(@dance)
@@ -74,5 +74,19 @@ class HeatLimitsTest < ActionDispatch::IntegrationTest
     assert_equal 302, save_entry(@entries.last, person, open: 2)
     assert_equal 422, save_entry(@entries.last, person, open: 3)
     assert_not_includes listed, person.name
+  end
+
+  test "professionals are only limited if a dance has a limit of its own" do
+    teacher, student = both(2, 2, type: 'Professional'), both(2, 2)
+    pages = [limits_heats_url, heats_dance_url(@dance)]
+    pages.each do |url|
+      names = listed(url)
+      assert_includes names, student.name
+      assert_not_includes names, teacher.name
+      assert_select 'ul.info-box li', 'Only students have a limit'
+    end
+    @dance.update!(limit: 3)
+    pages.each { |url| assert_includes listed(url), teacher.name }
+    assert_select 'ul.info-box li', text: 'Only students have a limit', count: 0
   end
 end

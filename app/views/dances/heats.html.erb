@@ -11,6 +11,9 @@
 <li>Counts combine Lead and Follow heats for each person per category</li>
 <li class="bg-yellow-50">Yellow rows indicate people at their limit</li>
 <li class="bg-red-50">Red rows indicate people over their limit (violations)</li>
+<% unless @custom_limits %>
+<li>Only students have a limit</li>
+<% end %>
 </ul>
 </div>
 
@@ -67,7 +70,7 @@
         </thead>
         <tbody>
           <% @people_with_heats.each_with_index do |item, index| %>
-            <tr class="<%= limit_status_row_class(item[:total_count], @dance_limit, index) %>">
+            <tr class="<%= limit_status_row_class(item[:total_count], item[:limit], index) %>">
               <td class="px-4 py-2 text-sm border-b text-center">
                 <%= index + 1 %>
               </td>
@@ -81,7 +84,7 @@
                 </td>
               <% end %>
               <td class="px-4 py-2 text-sm text-center border-b">
-                <span class="font-medium <%= limit_status_text_class(item[:total_count], @dance_limit) %>">
+                <span class="font-medium <%= limit_status_text_class(item[:total_count], item[:limit]) %>">
                   <%= item[:total_count] %>
                 </span>
               </td>
@@ -90,12 +93,14 @@
               </td>
               <% if @dance_limit %>
               <td class="px-4 py-2 text-sm text-center border-b">
+                <% if item[:limit] %>
                 <div class="flex items-center justify-center">
-                  <span class="<%= limit_status_text_class(item[:total_count], @dance_limit) %>">
-                    <%= limit_percentage(item[:total_count], @dance_limit) %>%
+                  <span class="<%= limit_status_text_class(item[:total_count], item[:limit]) %>">
+                    <%= limit_percentage(item[:total_count], item[:limit]) %>%
                   </span>
-                  <%= limit_status_badge(item[:total_count], @dance_limit) %>
+                  <%= limit_status_badge(item[:total_count], item[:limit]) %>
                 </div>
+                <% end %>
               </td>
               <% end %>
             </tr>
@@ -115,13 +120,13 @@
       <div class="p-3 bg-yellow-50 rounded-lg">
         <h3 class="font-medium text-orange-800 mb-1">At Limit</h3>
         <p class="text-orange-700">
-          <%= @people_with_heats.count { |item| item[:total_count] == @dance_limit } %> at exactly <%= @dance_limit %> heats
+          <%= @people_with_heats.count { |item| item[:total_count] == item[:limit] } %> at exactly <%= @dance_limit %> heats
         </p>
       </div>
       <div class="p-3 bg-red-50 rounded-lg">
         <h3 class="font-medium text-red-800 mb-1">Over Limit</h3>
         <p class="text-red-700">
-          <%= @people_with_heats.count { |item| item[:total_count] > @dance_limit } %> exceeding <%= @dance_limit %> heats
+          <%= @people_with_heats.count { |item| item[:limit] && item[:total_count] > item[:limit] } %> exceeding <%= @dance_limit %> heats
         </p>
       </div>
       <% end %>

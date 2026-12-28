@@ -486,8 +486,8 @@ class HeatsController < ApplicationController
 
       if dance && !same
         # As when changing an entry
-        override = Dance.where.not(limit: nil).any?
-        over = [@heat.entry.lead, @heat.entry.follow].select {|person| person.type == 'Student' || override}.lazy.
+        custom = self.class.custom_limits?
+        over = [@heat.entry.lead, @heat.entry.follow].select {|person| self.class.limited?(person, custom)}.lazy.
           filter_map {|person| self.class.check_limit_violation(person.id, dance, category, additional_heats: 1)}.first
 
         if over

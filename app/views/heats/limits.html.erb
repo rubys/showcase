@@ -12,6 +12,9 @@
 <li>Each person has a limit per dance (e.g., Waltz, Cha Cha)</li>
 <% end %>
 <li>Limits count total heats on the floor (Lead + Follow combined)</li>
+<% unless @dance_limits.any? { |d| d[:is_custom] } %>
+<li>Only students have a limit</li>
+<% end %>
 <% if @dance_limits.any? { |d| d[:is_custom] } %>
 <li>Some dances have custom limits that override the default of <%= @overall_limit || '∞' %> heats</li>
 <% end %>

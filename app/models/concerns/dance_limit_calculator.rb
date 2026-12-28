@@ -144,9 +144,20 @@ module DanceLimitCalculator
       results
     end
 
+    # Whether any dance has a limit of its own. Those are for everyone.
+    def custom_limits?
+      Dance.where.not(limit: nil).any?
+    end
+
+    # Who has limits: students, as professionals dance with many of them
+    def limited?(person, custom = custom_limits?)
+      person.type == 'Student' || custom
+    end
+
     # Find all dance limit violations across the event
     def find_all_violations
       violations = []
+      custom = custom_limits?
 
       Dance.find_each do |dance|
         effective_limit = dance.effective_limit
@@ -154,7 +165,7 @@ module DanceLimitCalculator
 
         people_data = people_with_heats_for_dance(dance)
         people_data.each do |data|
-          if data[:total_count] > effective_limit
+          if data[:total_count] > effective_limit && limited?(data[:person], custom)
             violations << {
               person: data[:person].name,
               person_id: data[:person].id,
