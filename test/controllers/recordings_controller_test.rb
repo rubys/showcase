@@ -57,7 +57,7 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select 'h1', "Recordings for #{student.display_name}"
-    assert_select 'audio source', count: 1
+    assert_select 'audio source[type="audio/mp4"]', count: 1
     # The code on the page is for the student's own device
     assert_equal student.id, RecordingsController.new.send(:decode_student_token, css_select('[title]').last['title'].split('/').last)
   end
@@ -73,6 +73,25 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
 
     get student_recordings_path('made-up')
     assert_redirected_to root_path
+  end
+
+  test "the couples to choose from are those of the heat, also when stepping from heat to heat" do
+    get recording_heat_url(judge: people(:Judy).id, heat: heats(:one).number)
+    assert_response :success
+    assert_select '#subject-select option', Heat.where(number: heats(:one).number).count
+    # Turbo would keep these from the heat before
+    assert_select '[data-turbo-permanent]', false
+  end
+
+  test "a recording is kept as sound, and its place is given for deleting it" do
+    upload
+    assert_response :success
+    assert_equal recording_path(@recording), response.parsed_body['path']
+    assert_equal 'audio/mp4', @recording.reload.audio.content_type
+    assert_match(/\Arecording-\d+-\d+-\d+\.mp4\z/, @recording.audio.filename.to_s)
+
+    delete recording_path(@recording), as: :json
+    assert_response :no_content
   end
 
   private

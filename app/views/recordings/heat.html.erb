@@ -40,8 +40,8 @@
   </h1>
 
   <div class="h-full flex flex-col max-h-[85%] dictaphone-container" data-judge-id="<%= @judge.id %>" data-controller="recordings">
-    <div id="main-controls" data-turbo-permanent>
-      <section class="main-controls" data-turbo-permanent>
+    <div id="main-controls">
+      <section class="main-controls">
         <canvas class="visualizer" height="60px"></canvas>
         <div class="subject-selector">
           <select id="subject-select" name="subject_id">
@@ -65,8 +65,8 @@
     <section class="sound-clips">
       <% @recordings.each do |subject, recording| %>
         <% if recording %>
-          <article class="clip" id="<%= dom_id recording %>">
-            <audio controls="" src="<%= recording.audio.url %>" preload="none"></audio>
+          <article class="clip" id="<%= dom_id recording %>" data-heat="<%= subject.id %>" data-path="<%= recording_path(recording) %>">
+            <audio controls="" src="<%= recording.audio.url(expires_in: 1.day) if recording.audio.attached? %>" preload="none"></audio>
             <p>
               <% if subject.lead.back %>
                 #<%= subject.lead.back %> - 

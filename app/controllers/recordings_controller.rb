@@ -206,14 +206,19 @@ class RecordingsController < ApplicationController
     
     if request.body
       recording = Recording.find_or_initialize_by(judge: judge, heat: heat)
+      # "audio/mp4;codecs=opus", and as it's said: request.media_type would have it be audio/aac
+      content_type = request.get_header('CONTENT_TYPE').to_s[/\A[\w.+-]+\/[\w.+-]+/] || 'application/octet-stream'
       recording.audio.attach(
         io: request.body,
-        filename: "recording-#{person.id}-#{heat.id}-#{Time.current.to_i}.#{request.content_type.split('/').last}",
-        content_type: request.content_type
+        filename: "recording-#{person.id}-#{heat.id}-#{Time.current.to_i}.#{content_type.split('/').last}",
+        content_type: content_type,
+        # As recorded: MP4 looks like video, even if it has only sound
+        identify: false,
+        metadata: { identified: true }
       )
       
       if recording.save
-        render json: { status: 'success', message: 'Recording uploaded successfully', url: url_for(recording.audio) }
+        render json: { status: 'success', message: 'Recording uploaded successfully', url: url_for(recording.audio), path: recording_path(recording) }
       else
         render json: { status: 'error', message: recording.errors.full_messages.join(', ') }, status: :unprocessable_content
       end
