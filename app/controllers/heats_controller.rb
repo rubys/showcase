@@ -3,6 +3,7 @@ class HeatsController < ApplicationController
   include EntryForm
   include Printable
   include Retriable
+  include JudgeAssignment
   include DanceLimitCalculator
 
   skip_before_action :authenticate_user, only: %i[ mobile ]
@@ -743,35 +744,6 @@ class HeatsController < ApplicationController
       solos.zip(solos.map(&:order).sort).each do |solo, order|
         next if solo.order == order
         Solo.where(id: solo.id).update_all(order: order, updated_at: Time.current)
-      end
-    end
-
-    # Find heats that are not assigned to a judge, and assign them
-    def assign_unassigned_to_judges
-      return unless Event.current.assign_judges?
-      return unless Score.where(value: nil, good: nil, bad: nil, comments: nil).any?
-
-      # find heats that have not been assigned to a judge, whether or not others at the same time have been
-      heats = Heat.where(number: 0.1..).where.not(id: Score.where.not(heat_id: nil).select(:heat_id)).
-        where.not(category: "Solo").order(:number, :id)
-
-      return if heats.empty?
-
-      # exclude judges that are not present
-      exclude = Judge.where(present: false).pluck(:person_id)
-      include = Person.where(type: 'Judge').where.not(id: exclude).all.shuffle.map {|judge| [judge.id, 0]}.to_h
-      return if include.empty?
-
-      retry_transaction do
-        heats.each do |heat|
-          # select judge with fewest couples in this heat
-          judge_id = include.merge(Score.joins(:heat).where(judge_id: include.keys).
-            where(heats: {number: heat.number.to_f}).group(:judge_id).count).
-            invert.sort.first.last
-
-          next unless judge_id
-          Score.create! heat_id: heat.id, judge_id: judge_id
-        end
       end
     end
 end

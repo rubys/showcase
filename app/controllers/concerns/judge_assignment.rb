@@ -42,6 +42,17 @@ module JudgeAssignment
     share_out judges, Heat.where(number: 0..).where.not(number: begun)
   end
 
+  # Couples who were entered once the others had been given judges
+  def assign_unassigned_to_judges
+    return unless Event.current.assign_judges?
+    return unless Score.where(value: nil, good: nil, bad: nil, comments: nil).any?
+
+    judges = judges_present
+    return if judges.empty?
+
+    retry_transaction { share_out judges, Heat.where(number: 0.1..).where.missing(:scores) }
+  end
+
   def judges_present
     Person.includes(:judge).where(type: 'Judge').select(&:present?).shuffle
   end

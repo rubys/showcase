@@ -175,6 +175,41 @@ class JudgeAssignmentTest < ActionDispatch::IntegrationTest
     assert_equal [open, uncategorized].map(&:id), unassigned
   end
 
+  test "couples entered late go to a judge who isn't dancing" do
+    dancing @ann, @teachers[0]
+    heat(1, @teachers[0], @students[0])
+    assign
+    late = heat(1, @teachers[1], @students[1])
+
+    schedule
+
+    assert_equal [@bob.id], late.scores.pluck(:judge_id)
+  end
+
+  test "couples entered late go to a judge in their ballroom" do
+    @event.update!(ballrooms: 2)
+    ballroom @ann, 'A'
+    ballroom @bob, 'B'
+    heat(1, @students[1], @students[2])
+    assign
+    late = heat(1, @students[3], @students[4])
+
+    schedule
+
+    assert_equal [@bob.id], late.scores.pluck(:judge_id)
+  end
+
+  test "couples entered late have no judge of their own if their category is scored as a whole" do
+    score_by_category
+    heat(1, @teachers[0], @students[0], category: 'Open')
+    assign
+    late = heat(1, @teachers[1], @students[1])
+
+    schedule
+
+    assert_empty late.scores
+  end
+
   private
 
   # The Schedule button also gives couples a judge if they have none
