@@ -18,6 +18,6 @@
 
   <div class="mx-auto flex">
     <button type="submit" class="btn-blue" form="table-form">Create Table</button>
-    <%= link_to "Back to Tables", tables_path, class: "btn-grey" %>
+    <%= link_to "Back to Tables", tables_path(option_id: @table.option_id), class: "btn-grey" %>
   </div>
 </div>

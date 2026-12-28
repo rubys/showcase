@@ -203,4 +203,12 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
       assert_response :success
     end
   end
+
+  test "going back from a new table or from showing one is to the option's tables" do
+    back = tables_path(option_id: @option.id)
+    get new_table_url(option_id: @option.id)
+    assert_select 'a[href=?]', back, 'Back to Tables'
+    get table_url(table(1, option: @option))
+    assert_select 'a[href=?]', back, 'Back to Tables'
+  end
 end
