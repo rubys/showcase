@@ -88,4 +88,15 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
     assert_redirected_to tables_url
     assert_equal 2, here.people.count
   end
+
+  test "renumbering leaves locked tables as they are" do
+    table(7, row: 0, col: 0)
+    locked = table(3, row: 0, col: 1, locked: true)
+    table(9, row: 0, col: 2)
+    table(5)
+    patch renumber_tables_url
+    assert_redirected_to arrange_tables_url
+    assert_equal 3, locked.reload.number
+    assert_equal [1, 3, 2, 4], Table.order(Arel.sql('row IS NULL, row, col')).pluck(:number)
+  end
 end

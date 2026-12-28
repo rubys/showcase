@@ -375,9 +375,13 @@ class TablesController < ApplicationController
 
   def renumber
     Table.transaction do
+      locked_numbers = Table.where(option_id: @option&.id, locked: true).pluck(:number)
+      
       # Get all tables ordered by their position (row first, then column)
       # Tables without positions will be at the end
-      tables_by_position = Table.where(option_id: @option&.id).order(Arel.sql('row IS NULL, row, col IS NULL, col'))
+      # Locked tables keep the number that they have
+      tables_by_position = Table.where(option_id: @option&.id, locked: false).order(Arel.sql('row IS NULL, row, col IS NULL, col')).to_a
+      numbers = (1..).lazy.reject { |number| locked_numbers.include?(number) }
       
       # First, temporarily set all numbers to negative values to avoid conflicts
       tables_by_position.each_with_index do |table, index|
@@ -385,8 +389,8 @@ class TablesController < ApplicationController
       end
       
       # Then set them to their final positive values
-      tables_by_position.each_with_index do |table, index|
-        table.update!(number: index + 1)
+      tables_by_position.zip(numbers.first(tables_by_position.size)) do |table, number|
+        table.update!(number: number)
       end
     end
     
