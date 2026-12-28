@@ -38,17 +38,17 @@ module DanceLimitCalculator
                           .group(:category)
                           .count
 
-      # Calculate combined counts
+      # Someone who leads and follows is on the floor for all of them
       combined_counts = {}
       if combined_categories?
         # Combine Open and Closed when heat_range_cat == 1
         combined_lead = (lead_counts['Open'] || 0) + (lead_counts['Closed'] || 0)
         combined_follow = (follow_counts['Open'] || 0) + (follow_counts['Closed'] || 0)
-        combined_counts['Open/Closed'] = [combined_lead, combined_follow].max
+        combined_counts['Open/Closed'] = combined_lead + combined_follow
       else
         # Keep separate counts for each category
         (lead_counts.keys + follow_counts.keys).uniq.each do |category|
-          combined_counts[category] = [(lead_counts[category] || 0), (follow_counts[category] || 0)].max
+          combined_counts[category] = (lead_counts[category] || 0) + (follow_counts[category] || 0)
         end
       end
 
