@@ -121,6 +121,9 @@ class RecordingsController < ApplicationController
     @track_ages = @event.track_ages
 
     @assign_judges = false
+
+    length = @heat.dance.heat_length
+    @final = @heat.dance.semi_finals && length && (@slot || 0) > length
   end
 
   # GET /recordings or /recordings.json

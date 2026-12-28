@@ -94,6 +94,18 @@ class RecordingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
+  test "finals have a page to record on" do
+    dance = dances(:aa_smooth)
+    dance.update!(heat_length: 2, semi_finals: true)
+    dance.multi_children.destroy_all
+    [[1, dances(:waltz)], [2, dances(:tango)]].each { |slot, each| Multi.create!(parent: dance, dance: each, slot: slot) }
+
+    get recording_heat_slot_url(judge: people(:Judy).id, heat: heats(:five).number, slot: 3)
+
+    assert_response :success
+    assert_select 'h1', /Final\s+1 of 2:\s+Waltz/
+  end
+
   private
 
   def upload
