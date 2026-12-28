@@ -385,10 +385,13 @@ class HeatsController < ApplicationController
       if !dances.include?(@heat.dance) || !@heat.dance.freestyle_category
         @categories = dance_categories(@heat.dance, false)
         @category = @heat.dance.id
-        @heat.dance_id = dances.find {|dance| dance.name == @heat.dance.name}&.id || @heat.dance_id
+        # As it is for now, rather than the first that there is
+        if @categories.length > 1 && @categories.none? {|_name, id| id == @category}
+          @categories.unshift [@heat.base_dance_category&.name || 'None', @category]
+        end
       end
 
-      @dances = dances.map {|dance| [dance.name, dance.id]}
+      @dances = keep_dance(dances.map {|dance| [dance.name, dance.id]}, @heat.dance)
     else
       @dances = Dance.by_name.all.pluck(:name, :id)
     end

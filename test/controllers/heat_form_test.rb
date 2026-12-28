@@ -98,4 +98,17 @@ class HeatFormTest < ActionDispatch::IntegrationTest
     get edit_heat_url(heat, primary: heat.entry.follow_id)
     assert_equal judges.map { |judge| judge.id.to_s } - css_select('#judge_id option').map { |option| option['value'] }, []
   end
+
+  test "a heat stays in its category of the agenda" do
+    @event.update!(agenda_based_entries: true)
+    usual, other = %w[Usual Other].map.with_index { |name, i| Category.create!(name: "Form #{name}", order: 960 + i) }
+    part = Dance.create!(name: @waltz.name, order: -960, closed_category: other)
+    [part, @waltz].each { |dance| heat = heat("Fran #{dance.id}", dance: dance); assert_equal about(heat), about(save_form(heat)) }
+
+    # In none, when there's a choice
+    Dance.create!(name: @waltz.name, order: -961, closed_category: usual)
+    heat = heat('Lou')
+    assert_equal about(heat), about(save_form(heat))
+    assert_equal ['None', 'Form Usual', 'Form Other'], css_select('#category-override option').map(&:text) if get(edit_heat_url(heat, primary: heat.entry.follow_id))
+  end
 end
