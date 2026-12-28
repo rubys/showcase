@@ -89,6 +89,14 @@ RUN NAV_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ); \
 RUN go install github.com/nats-io/natscli/nats@latest
 
 
+# Download typst, which makes certificates (other PDFs come from the print server)
+FROM base AS typst
+ARG TYPST_VERSION=0.15.1
+RUN apt-get install --no-install-recommends -y xz-utils && \
+    curl -fsSL https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz \
+    | tar -xJ --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
+
+
 # Final stage for app image
 FROM base
 
@@ -102,6 +110,7 @@ COPY --from=build /usr/local/bundle /usr/local/bundle
 COPY --from=build /rails /rails
 COPY --from=build-nav /usr/local/bin/navigator /usr/local/bin/
 COPY --from=build-nav /go/bin/nats /usr/local/bin/nats
+COPY --from=typst /usr/local/bin/typst /usr/local/bin/
 
 # Run and own only the runtime files as a non-root user for security
 RUN useradd rails --create-home --shell /bin/bash && \

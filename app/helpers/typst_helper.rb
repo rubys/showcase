@@ -9,8 +9,8 @@ module TypstHelper
   TYPST = Rails.root.join('app/typst')
 
   # images: others that the template uses, from public unless it's a full path. font: what the event chose
-  # for its headings, as CSS has it.
-  def typst_bundle(template, data, images: [], font: nil)
+  # for its headings, as CSS has it. files: more of them, by name, such as what someone uploaded.
+  def typst_bundle(template, data, images: [], font: nil, files: {})
     @event ||= Event.current
     data = {
       event: @event.name,
@@ -22,6 +22,7 @@ module TypstHelper
     }
 
     files = {
+      **files,
       'main.typ' => TYPST.join("#{template}.typ").binread,
       'common.typ' => TYPST.join('common.typ').binread
     }

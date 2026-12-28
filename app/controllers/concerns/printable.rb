@@ -1419,24 +1419,29 @@ module Printable
     tmpfile&.unlink
   end
 
-  def typst_pdf(view)
-    typst = ENV.fetch('TYPST', 'typst')
-    Open3.capture2e typst, '--version' # raises an error if it isn't installed
+  def typst?
+    Open3.capture2e ENV.fetch('TYPST', 'typst'), '--version'
+    true
+  rescue Errno::ENOENT
+    false
+  end
+
+  # nil if it isn't installed, or can't make this.
+  def typst_pdf(view, options: [])
+    return unless typst?
 
     files = JSON.parse(render_to_string(view, formats: [:typst], layout: false))
 
     Dir.mktmpdir do |dir|
       files.each { |name, content| File.binwrite File.join(dir, File.basename(name)), Base64.strict_decode64(content) }
 
-      options = params[:tagged] == 'true' ? [] : ['--no-pdf-tags']
-      output, status = Open3.capture2e typst, 'compile', '--root', dir, '--font-path', dir, *options,
+      options += ['--no-pdf-tags'] unless params[:tagged] == 'true'
+      output, status = Open3.capture2e ENV.fetch('TYPST', 'typst'), 'compile', '--root', dir, '--font-path', dir, *options,
         File.join(dir, 'main.typ'), File.join(dir, 'output.pdf')
 
       Rails.logger.error "typst #{view}: #{output}" unless output.empty?
       File.binread File.join(dir, 'output.pdf') if status.success?
     end
-  rescue Errno::ENOENT
-    nil
   end
 
   # Heat#dance_category identifies a part by the heat it starts with.

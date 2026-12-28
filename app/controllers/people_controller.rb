@@ -158,57 +158,48 @@ class PeopleController < ApplicationController
   end
 
   def certificates
-    if request.get? || request.head?
-      @studios = [['-- all studios --', nil]] + Studio.by_name.pluck(:name, :id)
-    elsif request.post?
-      @people = Person.joins(:studio).where(type: 'Student').order('studios.name', :name).to_a
+    @studios = [['-- all studios --', nil]] + Studio.by_name.pluck(:name, :id)
+    return if request.get? || request.head?
 
-      if not params[:person_id].blank?
-        person_id = params[:person_id].to_i
-        @people.select! {|person| person.id == person_id}
-      elsif not params[:studio_id].blank?
-        studio_id = params[:studio_id].to_i
-        @people.select! {|person| person.studio_id == studio_id}
-      end
-
-      unless params[:template].present?
-        flash[:alert] = "template file is required."
-        @studios = [['-- all studios --', nil]] + Studio.by_name.pluck(:name, :id)
-        render :certificates, status: :unprocessable_content
-        return
-      end
-
-      content_type = params[:template].content_type
-      unless content_type == 'application/pdf' || content_type.start_with?('image/')
-        flash[:alert] = "template must be a PDF or image file."
-        @studios = [['-- all studios --', nil]] + Studio.by_name.pluck(:name, :id)
-        render :certificates, status: :unprocessable_content
-        return
-      end
-
-      # Convert image to PDF if needed
-      template_path = params[:template].tempfile.path
-      if content_type.start_with?('image/')
-        pdf_path = "#{template_path}.pdf"
-        system('convert', template_path, pdf_path)
-        template_path = pdf_path
-      end
-
-      pdf = CombinePDF.new
-      @people.each do |name|
-        pdf << CombinePDF.load(template_path)
-      end
-
-      pdf.pages.zip(@people) do |page, person|
-        next unless person
-        page.textbox person.display_name, height: params[:height].to_i, width: params[:width].to_i,
-          y: params[:y].to_i, x: params[:x].to_i, font: :'Times-Bold', font_size: params['font-size'].to_i,
-          font_color: params['font-color'].split(' ').map(&:to_i)
-      end
-
-      send_data pdf.to_pdf, disposition: 'inline', filename: "certificates.pdf",
-        type: 'application/pdf'
+    people = Person.joins(:studio).where(type: 'Student').order('studios.name', :name)
+    if params[:person_id].present?
+      people = people.where(id: params[:person_id].to_i)
+    elsif params[:studio_id].present?
+      people = people.where(studio_id: params[:studio_id].to_i)
     end
+
+    template = params[:template]
+    return certificates_alert "template file is required." unless template.respond_to? :content_type
+
+    picture = template.content_type.to_s.start_with?('image/')
+    unless picture || template.content_type == 'application/pdf'
+      return certificates_alert "template must be a PDF or image file."
+    end
+
+    # In points, from the bottom left of the page.
+    number = ->(name, default, least = 1) { [(params[name].presence || default).to_i, least].max }
+    color = params['font-color'].to_s.split.map { |part| part.to_i.clamp(0, 255) }
+    @template = template.read
+    @certificates = {
+      names: people.map(&:display_name), picture:, pages: number['pages', 1],
+      x: number['x', 320, 0], y: number['y', 222, 0], width: number['width', 375], height: number['height', 58],
+      size: number['font-size', 32], color: color.length == 3 ? color : [0, 0, 0]
+    }
+
+    return render 'certificates' if request.format.symbol == :typst
+
+    if typst?
+      # What's in a PDF can't be newer than the PDF itself.
+      options = @template.start_with?('%PDF-2') ? ['--pdf-standard', '2.0'] : []
+      pdf = typst_pdf('certificates', options:)
+      return certificates_alert "that template can't be read. Try saving it as a PDF without a password, or as a PNG or JPEG." unless pdf
+    elsif picture
+      return certificates_alert "images can't be used on this server: please save it as a PDF."
+    else
+      pdf = certificates_without_typst
+    end
+
+    send_data pdf, disposition: 'inline', filename: "certificates.pdf", type: 'application/pdf'
   end
 
   # GET /people or /people.json
@@ -1076,6 +1067,23 @@ class PeopleController < ApplicationController
   end
 
   private
+
+  def certificates_alert(message)
+    flash.now[:alert] = message
+    render :certificates, formats: [:html], status: :unprocessable_content
+  end
+
+  # A copy of the template for everyone, and only the letters of the oldest PDF fonts. For a server without Typst.
+  def certificates_without_typst
+    pdf = CombinePDF.new
+    @certificates[:names].each do |name|
+      copy = CombinePDF.parse(@template)
+      copy.pages.first.textbox name, **@certificates.slice(:x, :y, :width, :height), font: :'Times-Bold',
+        font_size: @certificates[:size], font_color: @certificates[:color]
+      pdf << copy
+    end
+    pdf.to_pdf
+  end
     # Use callbacks to share common setup or constraints between actions.
     def set_person
       @person = Person.find(params[:id])

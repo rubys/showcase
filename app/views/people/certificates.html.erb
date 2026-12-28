@@ -8,6 +8,8 @@
 <li>Resize the box by dragging the bottom-right corner
 <li>Adjust font size and color in real-time
 <li>Preview shows sample text - generate certificates to apply to all students
+<li>A name that's too long for the box is made smaller to fit
+<li>If the template has more than one page, everybody gets all of them, with their name on the first
 </ul>
 </div>
 
@@ -17,9 +19,12 @@
 
 <h1 class="font-bold text-4xl w-full text-center mb-8">Generate Certificates</h1>
 
-<div data-controller="certificate-preview select-person">
+<div data-controller="certificate-preview select-person"
+  data-certificate-preview-paper-value="<%= ENV.fetch('PAPERSIZE', 'letter') %>">
   <%= form_tag({action: :certificates}, multipart: true, target: '_blank',
     data: {turbo: false}) do %>
+
+    <%= hidden_field_tag 'pages', 1, id: nil, data: { certificate_preview_target: 'pages' } %>
 
     <!-- Two column layout -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
