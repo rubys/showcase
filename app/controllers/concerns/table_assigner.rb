@@ -1387,7 +1387,7 @@ module TableAssigner
     else
       # For main event tables, update people directly
       group[:people].each do |person|
-        person.update!(table_id: table.id)
+        person.update_attribute(:table_id, table.id)
       end
     end
     

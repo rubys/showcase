@@ -647,7 +647,7 @@ class TablesController < ApplicationController
       end
     else
       # For main event tables, update the person's table_id
-      person.update!(table_id: table&.id)
+      person.update_attribute(:table_id, table&.id)
     end
     
     # Refresh the data for the studio view
@@ -982,7 +982,7 @@ class TablesController < ApplicationController
       
       # Assign them to the table
       unassigned_people.each do |person|
-        person.update!(table_id: table.id)
+        person.update_attribute(:table_id, table.id)
       end
     end
   end
@@ -1058,7 +1058,7 @@ class TablesController < ApplicationController
           )
           person_option.update!(table_id: current_table.id)
         else
-          person.update!(table_id: current_table.id)
+          person.update_attribute(:table_id, current_table.id)
         end
         seats_filled += 1
       end
@@ -1090,7 +1090,7 @@ class TablesController < ApplicationController
           )
           person_option.update!(table_id: current_table.id)
         else
-          person.update!(table_id: current_table.id)
+          person.update_attribute(:table_id, current_table.id)
         end
         seats_filled += 1
       end

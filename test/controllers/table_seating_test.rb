@@ -69,4 +69,23 @@ class TableSeatingTest < ActionDispatch::IntegrationTest
       assert_empty Person.where(table_id: nil).where.not(id: 0)
     end
   end
+
+  test "people whose record is no longer valid can be seated" do
+    first, second = guests(2)
+    second.update_columns(name: first.name)
+    post assign_tables_url
+    assert_redirected_to tables_url
+    assert second.reload.table_id
+
+    here = table(50)
+    post move_person_tables_url, params: { source: "person-#{second.id}", target: "table-#{here.id}" }
+    assert_response :success
+    assert_equal here, second.reload.table
+    assert_operator second.updated_at, :>, 1.minute.ago
+
+    Person.where(studio: @studio).update_all(table_id: nil)
+    patch table_url(here), params: { table: { number: 50, studio_id: @studio.id } }
+    assert_redirected_to tables_url
+    assert_equal 2, here.people.count
+  end
 end
