@@ -38,6 +38,8 @@ These can be added to the URL of any PDF.  The query string is also passed on to
 
 Typst makes PDFs from templates rather than from web pages, in a fraction of the time and memory that Chrome needs.  With `typst=true`, the appliance fetches the same path with an extension of `.typst` instead of `.pdf`.  The response is to be a JSON object which maps file names to their contents in base 64.  `main.typ` is the template; the others are whatever it uses, such as data, images, and fonts.
 
+If `data.json` has a number of `parts` that's more than one, `main.typ` is run once for each, with `sys.inputs.part` counting from one, and the PDFs are joined, with their bookmarks.  That's for documents that would otherwise take more memory than the machine has.  It isn't done for `tagged=true`, as tags don't survive being joined.
+
 If your application doesn't have such a page, or Typst fails, Chrome is used.
 
 ## [Integrate with your existing application](#integrate)

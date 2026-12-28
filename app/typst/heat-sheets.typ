@@ -33,6 +33,8 @@
   if section.totals != "" { block(above: 0.8em, inset: (x: 2.5pt), strong("Total: " + section.totals)) }
 }
 
+#let rows-of(sheet) = sheet.sections.map(section => section.days.map(day => day.rows.len()).sum(default: 0)).sum(default: 0)
+
 #let sheet(sheet) = {
   block(width: 100%, below: 1em, grid(
     columns: (1fr, auto), align: (left + bottom, right + bottom), row-gutter: 0.9em,
@@ -41,7 +43,7 @@
     text(fill: muted, (sheet.studio, data.event, data.date).filter(it => it != none).join(" · ")),
   ))
 
-  let rows = sheet.sections.map(section => section.days.map(day => day.rows.len()).sum(default: 0)).sum(default: 0)
+  let rows = rows-of(sheet)
   let tight = rows > 44
   let narrow = tight and sheet.kind == "person"
   let body = for section in sheet.sections {
@@ -53,6 +55,21 @@
 }
 
 #if data.sheets.len() == 0 [No heats are scheduled yet for this event.]
-#for (index, one) in data.sheets.enumerate() {
+
+// A large event's are made a part at a time by the print server, with about as many heats in each.
+#let sheets = if "part" in sys.inputs {
+  let total = data.sheets.map(rows-of).sum(default: 0)
+  let before = 0
+  let mine = ()
+  for one in data.sheets {
+    let rows = rows-of(one)
+    // whichever part the middle of it is in
+    if calc.min(calc.floor((before + rows / 2) * data.parts / calc.max(total, 1)) + 1, data.parts) == int(sys.inputs.part) { mine.push(one) }
+    before += rows
+  }
+  mine
+} else { data.sheets }
+
+#for (index, one) in sheets.enumerate() {
   part(index, one.name, continued: one.name + if one.back != none { " #" + one.back }, sheet(one))
 }

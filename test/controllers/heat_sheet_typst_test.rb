@@ -36,6 +36,33 @@ class HeatSheetTypstTest < ActionDispatch::IntegrationTest
     assert rows(sheets.last['sections'].first).all? { |row| row['who'].length == 2 }
   end
 
+  test "many sheets are made in parts, which have each of them once" do
+    get heats_people_url(format: :typst)
+    files = JSON.parse(response.body)
+    data = JSON.parse(Base64.strict_decode64(files['data.json']))
+    assert_equal 1, data['parts']
+
+    total = data['sheets'].sum { |sheet| sheet['sections'].sum { |section| rows(section).length } }
+    stub_const(HeatSheetHelper, :HEATS_IN_PART, total.fdiv(3).ceil) do
+      get heats_people_url(format: :typst)
+      files = JSON.parse(response.body)
+      assert_equal 3, JSON.parse(Base64.strict_decode64(files['data.json']))['parts']
+    end
+
+    skip "Typst isn't installed" unless system('typst', '--version')
+    Dir.mktmpdir do |dir|
+      files.each { |name, content| File.binwrite File.join(dir, name), Base64.strict_decode64(content) }
+      headings = (1..3).map do |part|
+        found, status = Open3.capture2 'typst', 'query', '--root', dir, '--font-path', dir, '--input', "part=#{part}",
+          File.join(dir, 'main.typ'), 'heading.where(level: 1)', '--field', 'body', err: File::NULL
+        assert status.success?
+        JSON.parse(found).map { |heading| heading['text'] }
+      end
+      assert headings.count(&:any?) > 1
+      assert_equal data['sheets'].map { |sheet| sheet['name'] }, headings.flatten
+    end
+  end
+
   test "scratched heats are marked, and not counted" do
     before = sheets_for(heats_person_url(people(:Kathryn), format: :typst)).first['sections'].first
     assert rows(before).none? { |row| row['scratched'] }

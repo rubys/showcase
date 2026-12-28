@@ -18,6 +18,7 @@ import * as XLSX from 'xlsx'
 import { existsSync, readdirSync, statSync, rmSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { basename, join } from 'path'
+import { joinPdfs } from './join'
 
 // fetch configuration fron environment variables
 const PORT = process.env.PORT || 3000
@@ -100,6 +101,10 @@ try {
 // Chrome does.  The host app's response for a path ending in .typst is a JSON map
 // of file names to contents in base 64, one of which is main.typ.  Returns null
 // if there is a problem, in which case Chrome is used instead.
+//
+// If data.json has a number of parts that's more than one, the template is given
+// each in turn as sys.inputs.part, counting from one, and the PDFs are joined.
+// That's for what would take more memory than there is here.
 async function typst(url: URL, request: Request, fetchTimeout: number): Promise<Uint8Array | null> {
   let dir: string | null = null
 
@@ -126,13 +131,24 @@ async function typst(url: URL, request: Request, fetchTimeout: number): Promise<
     console.log(`${chalk.green.bold('Converting')} ${chalk.black(source.href + ' to PDF')}`)
     const tags = url.searchParams.get('tagged') === 'true' ? [] : ['--no-pdf-tags']
     const output = join(dir, 'output.pdf')
-    const child = Bun.spawn([TYPST, 'compile', '--root', dir, '--font-path', dir, ...tags, join(dir, 'main.typ'), output],
-      { stdout: 'ignore', stderr: 'pipe' })
-    const messages = await new Response(child.stderr).text()
-    if (messages) console.error(messages)
-    if (await child.exited !== 0) throw new Error(`Typst failed for ${source.href}`)
 
-    return await Bun.file(output).bytes()
+    const compile = async (inputs: string[]) => {
+      const child = Bun.spawn([TYPST, 'compile', '--root', dir!, '--font-path', dir!, ...tags, ...inputs, join(dir!, 'main.typ'), output],
+        { stdout: 'ignore', stderr: 'pipe' })
+      const messages = await new Response(child.stderr).text()
+      if (messages) console.error(messages)
+      if (await child.exited !== 0) throw new Error(`Typst failed for ${source.href}`)
+      return await Bun.file(output).bytes()
+    }
+
+    // Tags don't survive being joined, so a PDF that's to have them is made whole.
+    const data = files['data.json'] ? JSON.parse(Buffer.from(files['data.json'], 'base64').toString()) : {}
+    const parts = tags.length > 0 && Number.isInteger(data.parts) ? data.parts : 1
+    if (parts <= 1) return await compile([])
+
+    const pdfs: Uint8Array[] = []
+    for (let part = 1; part <= parts; part++) pdfs.push(await compile(['--input', `part=${part}`]))
+    return await joinPdfs(pdfs)
   } catch (error: any) {
     console.error(`${chalk.red.bold('Using Chrome instead of Typst:')} ${error.message || error}`)
     return null

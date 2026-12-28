@@ -2,6 +2,7 @@
   "name": "printer",
   "dependencies": {
     "chalk": "^5.4.0",
+    "pdf-lib": "^1.17.1",
     "puppeteer-core": "^24.8.0",
     "xlsx": "^0.18.5"
   },

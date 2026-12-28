@@ -1,5 +1,8 @@
 # What heat sheets say, for app/typst/heat-sheets.typ.
 module HeatSheetHelper
+  # How many heats, for each time they're listed, to make a PDF of at a time.
+  HEATS_IN_PART = 4000
+
   # One for each person with heats, and then for studios if the event wants them.
   def heat_sheets_data
     sheets = @people.filter_map { |person| heat_sheet_person(person) unless @heatlist[person].empty? }
@@ -10,7 +13,10 @@ module HeatSheetHelper
       sheets += studios.filter_map { |studio| heat_sheet_studio(studio) }
     end
 
-    { sheets: sheets, times: !!@start }
+    # Typst needs about 80 KB for each heat on a page, and the print server has 2 GB for everything.
+    rows = sheets.sum { |sheet| sheet[:sections].sum { |section| section[:days].sum { |day| day[:rows].length } } }
+
+    { sheets: sheets, times: !!@start, parts: [rows.fdiv(HEATS_IN_PART).ceil, 1].max }
   end
 
   private
