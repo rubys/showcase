@@ -14,7 +14,7 @@ module TypstHelper
     data = {
       event: @event.name,
       location: @event.location.to_s.lines.map(&:strip).reject(&:empty?),
-      date: localized_date(@event.date, @locale),
+      date: localized_date(@event.date, @locale).presence,
       paper: params[:papersize].presence || ENV.fetch('PAPERSIZE', 'letter'),
       scale: @event.font_size.to_s[/\A\s*(\d+(\.\d+)?)%/, 1].then { |size| size ? size.to_f / 100 : 1 },
       **data
