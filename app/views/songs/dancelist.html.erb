@@ -8,7 +8,6 @@
     <h1 class="text-xl pb-5">(<%= pluralize(@heats, "heat")%>, <%= pluralize(@songs.length, "song")%>)</h1>
 
   <% unless @songs.empty? %>
-  <% @includes_artists = @songs.any? {|song| not song.artist.blank?} %>
   <div class="min-w-full">
   <table class="mt-4 table-auto mx-auto">
   <thead>
@@ -18,7 +17,7 @@
     <% end %>
     <th class="row-head">Song</th>
   </thead>
-  <%= render 'list', locals: {includes_artists: @includes_artists} %>
+  <%= render 'list' %>
   </table>
 </div>
 <% end %>

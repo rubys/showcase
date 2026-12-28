@@ -68,6 +68,7 @@ class SongsController < ApplicationController
     @dance = Dance.find(params[:dance])
     @heats = @dance.heats.select(:number).distinct.count
     @songs = @dance.songs.ordered
+    @includes_artists = @songs.any? {|song| song.artist.present?}
     @preload = 'auto'
   end
 

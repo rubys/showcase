@@ -1,6 +1,8 @@
 require "test_helper"
 
 class SongsControllerTest < ActionDispatch::IntegrationTest
+  include ActionView::RecordIdentifier
+
   setup do
     @song = songs(:one)
   end
@@ -46,5 +48,16 @@ class SongsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to dance_songlist_url(dance)
+  end
+
+  test "artists are still shown once a song is moved" do
+    @song.update!(artist: "The Band")
+    other = Song.create!(dance: @song.dance, title: "Another", order: 9)
+
+    post drop_songs_url, params: { source: other.id, target: @song.id }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal [other.id, @song.id], @song.dance.songs.ordered.pluck(:id)
+    assert_select "tr##{dom_id @song} td", text: "The Band"
   end
 end
