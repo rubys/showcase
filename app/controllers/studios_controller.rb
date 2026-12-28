@@ -39,8 +39,9 @@ class StudiosController < ApplicationController
     respond_to do |format|
       format.html
       format.pdf do
-        render_as_pdf basename: "invoices"
+        render_as_pdf basename: "invoices", typst: 'studios/invoices'
       end
+      format.typst { render 'studios/invoices' }
     end
   end
 
@@ -120,8 +121,9 @@ class StudiosController < ApplicationController
     respond_to do |format|
       format.html
       format.pdf do
-        render_as_pdf basename: "#{@studio.name}-invoice"
+        render_as_pdf basename: "#{@studio.name}-invoice", typst: 'studios/invoice'
       end
+      format.typst { render 'studios/invoice' }
     end
   end
 
@@ -144,8 +146,9 @@ class StudiosController < ApplicationController
     respond_to do |format|
       format.html { render 'invoice' }
       format.pdf do
-        render_as_pdf basename: "student-invoices"
+        render_as_pdf basename: "student-invoices", typst: 'studios/invoice'
       end
+      format.typst { render 'studios/invoice' }
     end
   end
 

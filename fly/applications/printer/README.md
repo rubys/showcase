@@ -32,6 +32,14 @@ These can be added to the URL of any PDF.  The query string is also passed on to
 * `tagged`: Set to `true` to include the tags that screen readers use.  They make large PDFs much bigger, so are left out by default.
 * `timeout`: Number of seconds to wait for the page to load.  Defaults to 30.
 
+* `typst`: Set to `true` to have [Typst](https://typst.app) make the PDF instead of Chrome.  See [Typst](#typst) below.
+
+## [Typst (optional)](#typst)
+
+Typst makes PDFs from templates rather than from web pages, in a fraction of the time and memory that Chrome needs.  With `typst=true`, the appliance fetches the same path with an extension of `.typst` instead of `.pdf`.  The response is to be a JSON object which maps file names to their contents in base 64.  `main.typ` is the template; the others are whatever it uses, such as data, images, and fonts.
+
+If your application doesn't have such a page, or Typst fails, Chrome is used.
+
 ## [Integrate with your existing application](#integrate)
 
 What you will need to do is to redirect requests using the [`Fly-Replay`](https://fly.io/docs/reference/dynamic-request-routing/#the-fly-replay-response-header) header for PDFs to the PDF appliance application.  The convention is that PDF versions of exiting pages can be produced by adding `.pdf` to the URL.

@@ -1,3 +1,6 @@
+require 'open3'
+require 'tmpdir'
+
 module Printable
   def generate_agenda(expand_multi_heats: true, by_level: true)
     event = Event.current
@@ -1363,7 +1366,14 @@ module Printable
     @categories = Category.where(id: category_ids).index_by(&:id)
   end
 
-  def render_as_pdf(basename:, concat: [])
+  # typst: the view to use when Typst is asked for, and is here: see TypstHelper.
+  # Otherwise, and if that fails, the web page is printed.
+  def render_as_pdf(basename:, concat: [], typst: nil)
+    if typst && params[:typst] == 'true' && (pdf = typst_pdf(typst))
+      return send_data pdf, disposition: 'inline', filename: "#{basename}.pdf",
+        type: 'application/pdf'
+    end
+
     tmpfile = Tempfile.new(basename)
 
     url = URI.parse(request.url.sub(/\.pdf($|\?)/, '.html\\1'))
@@ -1394,7 +1404,27 @@ module Printable
     send_data tmpfile.read, disposition: 'inline', filename: "#{basename}.pdf",
       type: 'application/pdf'
   ensure
-    tmpfile.unlink
+    tmpfile&.unlink
+  end
+
+  def typst_pdf(view)
+    typst = ENV.fetch('TYPST', 'typst')
+    Open3.capture2e typst, '--version' # raises an error if it isn't installed
+
+    files = JSON.parse(render_to_string(view, formats: [:typst], layout: false))
+
+    Dir.mktmpdir do |dir|
+      files.each { |name, content| File.binwrite File.join(dir, File.basename(name)), Base64.strict_decode64(content) }
+
+      options = params[:tagged] == 'true' ? [] : ['--no-pdf-tags']
+      output, status = Open3.capture2e typst, 'compile', '--root', dir, '--font-path', dir, *options,
+        File.join(dir, 'main.typ'), File.join(dir, 'output.pdf')
+
+      Rails.logger.error "typst #{view}: #{output}" unless output.empty?
+      File.binread File.join(dir, 'output.pdf') if status.success?
+    end
+  rescue Errno::ENOENT
+    nil
   end
 
   # Heat#dance_category identifies a part by the heat it starts with.

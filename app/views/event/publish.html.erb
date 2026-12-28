@@ -54,7 +54,7 @@
   <h2 class="font-bold text-2xl my-8">Print</h1>
 
   <ul class="ml-8">
-  <li class=""><%= link_to "Invoices", invoices_studios_path(as_pdf(tagged: true)), class: "btn-pale-orange w-60" %>
+  <li class=""><%= link_to "Invoices", invoices_studios_path(as_pdf(tagged: true, typst: true)), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Master Heat Book", book_heats_path(as_pdf), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Judge Heat Book", book_heats_path(as_pdf(type: 'judge')), class: "btn-pale-orange w-60" %>
   <li class=""><%= link_to "Emcee Heat Book", book_heats_path(as_pdf(type: 'emcee')), class: "btn-pale-orange w-60" %>

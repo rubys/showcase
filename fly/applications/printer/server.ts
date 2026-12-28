@@ -15,8 +15,9 @@
 import puppeteer, { PaperFormat, Page } from 'puppeteer-core'
 import chalk from 'chalk'
 import * as XLSX from 'xlsx'
-import { existsSync, readdirSync, statSync, rmSync } from 'fs'
-import { join } from 'path'
+import { existsSync, readdirSync, statSync, rmSync, mkdtempSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { basename, join } from 'path'
 
 // fetch configuration fron environment variables
 const PORT = process.env.PORT || 3000
@@ -31,6 +32,9 @@ const chrome = process.platform == "darwin"
   : '/usr/bin/google-chrome'
 
 let browser: puppeteer.Browser = null
+
+// location of Typst executable
+const TYPST = process.env.TYPST || 'typst'
 
 let puppeteerOptions : puppeteer.PuppeteerLaunchOptions = {
   headless: "new",
@@ -90,6 +94,51 @@ try {
   console.error(chalk.white.bgRed.bold(`Error launching browser - exiting`))
   console.error(chalk.white.bgRed.bold(error.stack || error))
   process.exit(1)
+}
+
+// Make a PDF with Typst, which takes a fraction of the time and memory that
+// Chrome does.  The host app's response for a path ending in .typst is a JSON map
+// of file names to contents in base 64, one of which is main.typ.  Returns null
+// if there is a problem, in which case Chrome is used instead.
+async function typst(url: URL, request: Request, fetchTimeout: number): Promise<Uint8Array | null> {
+  let dir: string | null = null
+
+  try {
+    const source = new URL(url)
+    source.pathname = source.pathname.replace(/(\/index)?\.pdf$/, '.typst')
+
+    const headers = {} as Record<string, string>
+    request.headers.forEach((value, key) => {
+      if (key != 'host' && key != 'accept-encoding') headers[key] = value
+    })
+    headers.accept = '*/*'
+
+    console.log(`${chalk.green.bold('Fetching')} ${chalk.black(source.href)}`)
+    const response = await fetch(source.href, { headers, signal: AbortSignal.timeout(fetchTimeout) })
+    if (!response.ok) throw new Error(`${response.status} fetching ${source.href}`)
+    const files = await response.json() as Record<string, string>
+
+    dir = mkdtempSync(join(tmpdir(), 'typst_'))
+    for (const [name, content] of Object.entries(files)) {
+      writeFileSync(join(dir, basename(name)), Buffer.from(content, 'base64'))
+    }
+
+    console.log(`${chalk.green.bold('Converting')} ${chalk.black(source.href + ' to PDF')}`)
+    const tags = url.searchParams.get('tagged') === 'true' ? [] : ['--no-pdf-tags']
+    const output = join(dir, 'output.pdf')
+    const child = Bun.spawn([TYPST, 'compile', '--root', dir, '--font-path', dir, ...tags, join(dir, 'main.typ'), output],
+      { stdout: 'ignore', stderr: 'pipe' })
+    const messages = await new Response(child.stderr).text()
+    if (messages) console.error(messages)
+    if (await child.exited !== 0) throw new Error(`Typst failed for ${source.href}`)
+
+    return await Bun.file(output).bytes()
+  } catch (error: any) {
+    console.error(`${chalk.red.bold('Using Chrome instead of Typst:')} ${error.message || error}`)
+    return null
+  } finally {
+    if (dir) rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 // start initial timeout
@@ -255,6 +304,22 @@ const server = Bun.serve({
       })
     }
 
+    const fetchTimeout = parseInt(url.searchParams.get('timeout') || '') * 1000 || FETCH_TIMEOUT
+
+    if (url.searchParams.get('typst') === 'true') {
+      const pdf = await typst(url, request, fetchTimeout)
+
+      if (pdf) {
+        // indicate that a request has completed, and start new timeout
+        deadManSwitch = false
+        clearTimeout(timeout)
+        timeout = setTimeout(exit, TIMEOUT)
+
+        console.log(`${chalk.green.bold('Responding')} ${chalk.black('with ' + url.href)}`)
+        return new Response(pdf, { headers: { "Content-Type": "application/pdf" } })
+      }
+    }
+
     // strip [index].pdf from end of URL
     url.pathname = url.pathname.slice(0, -4)
     if (url.pathname.endsWith('/index')) url.pathname = url.pathname.slice(0, -5)
@@ -275,7 +340,6 @@ const server = Bun.serve({
       })
     }
 
-    const fetchTimeout = parseInt(url.searchParams.get('timeout') || '') * 1000 || FETCH_TIMEOUT
     page.setDefaultNavigationTimeout(fetchTimeout)
     page.setDefaultTimeout(fetchTimeout)
     await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36')

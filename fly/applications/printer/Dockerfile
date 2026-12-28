@@ -26,6 +26,15 @@ RUN apt-get update \
  && cp bin/thrust /usr/local/bin/
 
 
+# Download typst
+FROM base AS typst
+ARG TYPST_VERSION=0.15.1
+RUN apt-get update \
+ && apt-get install -y wget xz-utils \
+ && wget -qO- https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz \
+  | tar -xJ --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
+
+
 FROM base
 # Install chrome
 # https://github.com/puppeteer/puppeteer/blob/main/docs/troubleshooting.md#running-puppeteer-in-docker
@@ -45,6 +54,9 @@ RUN bun install --production --frozen-lockfile
 
 # Copy thruster
 COPY --from=thruster /usr/local/bin/thrust /usr/local/bin/
+
+# Copy typst
+COPY --from=typst /usr/local/bin/typst /usr/local/bin/
 
 # Create a non-root user to run the app
 RUN useradd chrome --create-home --shell /bin/bash && \

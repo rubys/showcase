@@ -82,8 +82,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render 'studios/invoice' }
       format.pdf do
-        render_as_pdf basename: "#{@person.display_name.gsub(/\W+/, '-')}-invoice"
+        render_as_pdf basename: "#{@person.display_name.gsub(/\W+/, '-')}-invoice", typst: 'studios/invoice'
       end
+      format.typst { render 'studios/invoice' }
     end
   end
 
@@ -107,8 +108,9 @@ class PeopleController < ApplicationController
     respond_to do |format|
       format.html { render 'studios/invoice' }
       format.pdf do
-        render_as_pdf basename: "#{@person.display_name.gsub(/\W+/, '-')}-invoice"
+        render_as_pdf basename: "#{@person.display_name.gsub(/\W+/, '-')}-invoice", typst: 'studios/invoice'
       end
+      format.typst { render 'studios/invoice' }
     end
   end
 
