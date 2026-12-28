@@ -69,4 +69,33 @@ class HeatFormTest < ActionDispatch::IntegrationTest
     moved = save_form(heat, number: 9)
     assert_equal [9, part.id], [moved.number, moved.dance_id]
   end
+
+  test "what the form doesn't ask or offer stays as it is" do
+    @event.update!(track_ages: false)
+    heat = heat(age: ages(:two))
+    assert_equal about(heat), about(save_form(heat))
+
+    # For solos only, from then on
+    @event.update!(track_ages: true, solo_level_id: levels(:two).id)
+    heat = heat('Lou', level: levels(:two))
+    assert_equal about(heat), about(save_form(heat))
+    assert_equal levels(:two), heat.entry.reload.level
+  end
+
+  test "a level that isn't there is a mistake" do
+    save_form(heat, level: 99_999)
+    assert_response :unprocessable_content
+  end
+
+  test "a judge who isn't there now keeps their heats" do
+    @event.update!(assign_judges: 1)
+    judges = %w[Al Jo Zoe].map { |name| person(name, 'Judge') }
+    judges.first(2).each_with_index { |judge, i| Judge.create!(person: judge, present: i == 0) }
+    heat = heat()
+    score = Score.create!(heat: heat, judge: judges[1])
+    save_form(heat)
+    assert_equal judges[1], score.reload.judge
+    get edit_heat_url(heat, primary: heat.entry.follow_id)
+    assert_equal judges.map { |judge| judge.id.to_s } - css_select('#judge_id option').map { |option| option['value'] }, []
+  end
 end

@@ -393,20 +393,18 @@ class HeatsController < ApplicationController
       @dances = Dance.by_name.all.pluck(:name, :id)
     end
 
-    unless @avail.values.include? @partner
-      partner = @heat.entry.partner(@person)
-      @avail[partner.display_name] = @partner
-      if partner.type == 'Professional'
-        @instructors[partner.display_name] = @partner
-      end
-    end
+    @entry = @heat.entry
+    keep_choices(@entry, @entry.partner(@person))
 
     if Event.current.assign_judges?
       scores = @heat.scores.where(value: nil, good: nil, bad: nil)
 
       if scores.length == 1
-        @judge_id = scores.first.judge.id
-        @judges = Judge.includes(:person).where(present: true).joins(:person).merge(Person.by_name).all.to_a.map {|judge| [judge.person.display_name, judge.person.id]}
+        judge = scores.first.judge
+        @judge_id = judge.id
+        # Those who are there, as when judges are assigned, and the one it has now
+        @judges = Person.where(type: 'Judge').where.not(id: Judge.where(present: false).select(:person_id)).
+          or(Person.where(id: judge.id)).by_name.map {|person| [person.display_name, person.id]}
       end
     end
   end
@@ -433,7 +431,14 @@ class HeatsController < ApplicationController
   def update
     entry = @heat.entry
     params[:heat][:ballroom] = nil if params[:heat][:ballroom] == ''
+    # An event that doesn't track ages has no age in the form: keep the entry's
+    params[:heat][:age] ||= entry.age_id
     replace = find_or_create_entry(params[:heat])
+
+    # The same two people are billed as they were
+    if replace.new_record? && [replace.lead, replace.follow] == [entry.lead, entry.follow]
+      replace.studio = entry.studio
+    end
 
     @heat.entry = replace
 

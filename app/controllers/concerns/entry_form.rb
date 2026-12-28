@@ -114,7 +114,7 @@ module EntryForm
       @instructors[instructor.display_name] = instructor.id
     end
 
-    unless @levels.any? { |_name, id| id == entry.level_id }
+    unless entry.level.nil? || @levels.any? { |_name, id| id == entry.level_id }
       @levels << [entry.level.name, entry.level_id]
     end
   end
