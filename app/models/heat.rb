@@ -356,7 +356,8 @@ class Heat < ApplicationRecord
 
       entries = [ entries ] unless entries.is_a?(Enumerable)
 
-      remaining = couples - entries.to_a
+      # a set is of couples who are tied with each other
+      remaining = couples - entries.flat_map { |entry| entry.is_a?(Set) ? entry.to_a : [ entry ] }
 
       if remaining.empty?
         entries

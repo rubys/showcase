@@ -588,6 +588,18 @@ class HeatTest < ActiveSupport::TestCase
     assert_equal({ 101 => 1, 103 => 2, 102 => 3 }, Heat.rank_summaries(places))
   end
 
+  test "a tie that can't be broken between some of those who are tied" do
+    places = {
+      100 => { rumba: 1.5, swing: 4.5 },
+      112 => { rumba: 1.5, swing: 2.0 },
+      114 => { rumba: 4.0, swing: 4.5 },
+      170 => { rumba: 4.0, swing: 2.0 },
+      181 => { rumba: 4.0, swing: 2.0 },
+    }
+
+    assert_equal({ 112 => 1, 170 => 2, 181 => 2, 100 => 4, 114 => 5 }, Heat.rank_summaries(places))
+  end
+
   final_example = {
     waltz: {
       a: {111 => 2, 112 => 6, 113 => 8, 114 => 7, 115 => 1, 116 => 4, 117 => 5, 118 => 3},
