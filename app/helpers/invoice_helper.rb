@@ -201,7 +201,7 @@ module InvoiceHelper
 
   def invoice_charge_name(heat)
     return heat.dance.name if heat.dance.cost_override
-    return heat.dance_category.name if heat.dance_category&.cost_override
+    return heat.dance_category.base_category.name if heat.dance_category&.cost_override
     { 'Solo' => 'Routines', 'Multi' => 'Multi-dance events' }.fetch(heat.category, 'Freestyles')
   end
 
@@ -224,7 +224,7 @@ module InvoiceHelper
   def invoice_cost(heat, pros)
     entry = heat.entry
     category = heat.category
-    category = heat.dance_category.name if heat.dance_category&.cost_override
+    category = heat.dance_category.base_category.name if heat.dance_category&.cost_override
     category = heat.dance.name if heat.dance.cost_override
 
     cost = (pros || (@instructor && !@student) ? @pcost : @cost)[category] || 0

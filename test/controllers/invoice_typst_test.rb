@@ -81,6 +81,26 @@ class InvoiceTypstTest < ActionDispatch::IntegrationTest
     assert_equal prices, entry_prices.each_cons(prices.length).find { |list| list == prices }
   end
 
+  test "a later part of a category has its price" do
+    entry = Entry.joins(:heats, :lead).where(people: { studio_id: studios(:one).id }, heats: { category: 'Closed', number: 1.. }).first
+    heat = entry.heats.find { |heat| heat.category == 'Closed' && heat.number > 0 }
+    category = heat.dance_category.base_category
+    category.extensions.destroy_all
+    category.update! cost_override: 77, split: '1'
+    amounts = lambda do
+      data = data_for(invoice_studio_url(studios(:one), format: :typst))
+      data['invoices'].first['entries'].flat_map { |entries| entries['rows'].map { |row| row['amount'] } }
+    end
+    before = amounts.call
+    assert_includes before, '77.00'
+
+    category.extensions.create! part: 2, order: 99, start_heat: 1
+    assert_equal before, amounts.call
+
+    get invoice_studio_url(studios(:one))
+    assert_equal before, entry_prices
+  end
+
   test "makes the PDF with Typst when asked to" do
     skip "Typst isn't installed" unless system('typst', '--version')
 
