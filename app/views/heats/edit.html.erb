@@ -1,4 +1,5 @@
 <div class="mx-auto md:w-2/3 w-full">
+  <% return_to = params['return_to'] || params['return-to'] %>
   <% if @person %>
   <h1 class="text-center font-bold text-4xl"><%= @person.display_name %></h1>
   <% else %>
@@ -15,24 +16,24 @@
   </ul>
   </div>
 
-  <%= render "form", heat: @heat, return_to: params['return_to'] %>
+  <%= render "form", heat: @heat, return_to: return_to %>
 
   <div class="mx-auto flex">
   <input type="submit" class="rounded-lg py-3 px-5 bg-blue-600 text-white inline-block font-medium cursor-pointer" form="heat-form" value="Update Heat">
 
   <% if @heat.number < 0 %>
   <%= up_link 'Restore this heat', heat_path(@heat), class: 'btn-grey my-0',
-    method: :delete, params: {primary: params[:primary], 'return-to': params['return_to']}, data: { turbo: false } %>
+    method: :delete, params: {primary: @person&.id, 'return-to': return_to}.compact, data: { turbo: false } %>
   <% elsif @heat.number > 0 %>
   <%= up_link 'Scratch this heat', heat_path(@heat), class: 'btn-grey my-0',
-    method: :delete, params: {primary: params[:primary], 'return-to': params['return_to']}, data: { turbo: false } %>
+    method: :delete, params: {primary: @person&.id, 'return-to': return_to}.compact, data: { turbo: false } %>
   <% else %>
   <%= up_link 'Remove this heat', heat_path(@heat), class: 'btn-grey my-0',
-    method: :delete, params: {primary: params[:primary], 'return-to': params['return_to']}, data: { turbo: false, turbo_confirm: 'Are you sure?' } %>
+    method: :delete, params: {primary: @person&.id, 'return-to': return_to}.compact, data: { turbo: false, turbo_confirm: 'Are you sure?' } %>
   <% end %>
 
-  <% if params['return_to'] %>
-  <%= link_to 'Back to heats', params['return_to'], class: "my-0 ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" %>
+  <% if return_to %>
+  <%= link_to 'Back to heats', return_to, class: "my-0 ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" %>
   <% elsif @person %>
   <%= link_to "Back to Student", person_path(@person), class: "my-0 ml-2 rounded-lg py-3 px-5 bg-gray-100 inline-block font-medium" %>
   <% end %>

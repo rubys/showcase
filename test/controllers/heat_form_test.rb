@@ -144,4 +144,21 @@ class HeatFormTest < ActionDispatch::IntegrationTest
     @event.update!(heat_range_cat: 1)
     assert_equal 'Open', save_form(heat, category: 'Open').category
   end
+
+  test "goes back to who it was opened from after scratching" do
+    heat = heat()
+    get edit_heat_url(heat, primary: heat.entry.follow_id)
+    fields = css_select("form.button_to[action='#{heat_path(heat)}'] input").to_h { |field| [field['name'], field['value'].to_s] }
+    post heat_url(heat), params: fields
+    assert_redirected_to person_url(heat.entry.follow_id)
+  end
+
+  test "goes back to the agenda once what's wrong is put right" do
+    @event.update!(dance_limit: 1)
+    heat = heat()
+    Heat.create!(entry: heat.entry, dance: @tango, category: 'Closed', number: 6)
+    save_form(heat, { primary: heat.entry.follow_id, return_to: '/heats?cat=x' }, dance_id: @tango.id)
+    assert_response :unprocessable_content
+    assert_select '#heat-form input[name=return-to][value=?]', '/heats?cat=x'
+  end
 end
