@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_190000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -259,6 +259,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_180000) do
     t.index ["number"], name: "index_heats_on_number"
   end
 
+  create_table "hosts", force: :cascade do |t|
+    t.boolean "accepts_new", default: true, null: false
+    t.string "address"
+    t.string "app", default: "showcase", null: false
+    t.datetime "created_at", null: false
+    t.string "key", null: false
+    t.string "kind", default: "fly", null: false
+    t.float "latitude"
+    t.float "longitude"
+    t.string "name"
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_hosts_on_key", unique: true
+  end
+
   create_table "judges", force: :cascade do |t|
     t.string "ballroom", default: "Both", null: false
     t.datetime "created_at", null: false
@@ -422,12 +436,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_180000) do
   create_table "showcases", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "date"
+    t.integer "host_id"
     t.string "key"
     t.integer "location_id", null: false
     t.string "name"
     t.integer "order"
     t.datetime "updated_at", null: false
     t.integer "year"
+    t.index ["host_id"], name: "index_showcases_on_host_id"
     t.index ["location_id"], name: "index_showcases_on_location_id"
   end
 
@@ -559,6 +575,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_180000) do
   add_foreign_key "recordings", "heats"
   add_foreign_key "recordings", "judges"
   add_foreign_key "scores", "people", column: "judge_id"
+  add_foreign_key "showcases", "hosts"
   add_foreign_key "showcases", "locations"
   add_foreign_key "solos", "categories", column: "category_override_id"
   add_foreign_key "solos", "dances", column: "combo_dance_id"

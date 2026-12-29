@@ -214,6 +214,17 @@ module RegionConfiguration
       )
     end
 
+    # The same for hosts. One that's gone may still have events, so it only stops getting new ones.
+    if Host.any?
+      current_regions.each do |code|
+        next unless (region_info = regions_lookup[code])
+        host = Host.find_or_initialize_by(key: code)
+        next unless host.new_record?
+        host.update!(name: region_info['name'], latitude: region_info['latitude'], longitude: region_info['longitude'])
+      end
+      Host.where(kind: 'fly').where.not(key: current_regions).update_all(accepts_new: false)
+    end
+
     # Remove regions no longer deployed
     Region.where.not(code: current_regions).each do |region|
       region.destroy! if region.type == 'fly'
@@ -264,6 +275,13 @@ module RegionConfiguration
     end
 
     best_region
+  end
+
+  # Where a studio's events of a year are: the host they have, if it's there, or else as chosen for the studio
+  def region_for_events(rows, location, available_regions)
+    host = rows.filter_map { |row| row['host'] }.first
+    return host if host && available_regions.key?(host)
+    select_region_for_location(location, available_regions)
   end
 
   # Generate map YAML structure
@@ -322,11 +340,12 @@ module RegionConfiguration
 
     # Query showcases with location data - use ActiveRecord in test mode
     if defined?(Rails) && Rails.env.test?
-      rows = Showcase.joins(:location)
+      rows = Showcase.joins(:location).left_joins(:host)
         .select('showcases.year, showcases.key AS showcase_key, showcases.name AS showcase_name',
                 'showcases.date, showcases."order" AS showcase_order',
                 'locations.key AS location_key, locations.name AS location_name',
-                'locations.latitude, locations.longitude, locations.region, locations.locale, locations.logo')
+                'locations.latitude, locations.longitude, locations.region, locations.locale, locations.logo',
+                'hosts.key AS host_key')
         .order('showcases.year DESC, showcases."order" DESC')
         .map { |s| {
           'year' => s.year,
@@ -340,19 +359,24 @@ module RegionConfiguration
           'longitude' => s.longitude,
           'region' => s.region,
           'locale' => s.locale,
-          'logo' => s.logo
+          'logo' => s.logo,
+          'host' => s.host_key
         } }
     else
       # Production: direct SQLite query for performance
       db = SQLite3::Database.new(index_db_path, results_as_hash: true)
+      # An index from before there were hosts doesn't say
+      hosts = db.table_info('showcases').any? { |column| column['name'] == 'host_id' }
       rows = db.execute(<<~SQL)
         SELECT
           s.year, s.key AS showcase_key, s.name AS showcase_name,
           s.date, s."order" AS showcase_order,
           l.key AS location_key, l.name AS location_name,
-          l.latitude, l.longitude, l.region, l.locale, l.logo
+          l.latitude, l.longitude, l.region, l.locale, l.logo,
+          #{hosts ? 'h.key' : 'NULL'} AS host
         FROM showcases s
         JOIN locations l ON s.location_id = l.id
+        #{'LEFT JOIN hosts h ON s.host_id = h.id' if hosts}
         ORDER BY s.year DESC, s."order" DESC
       SQL
       db.close
@@ -379,7 +403,7 @@ module RegionConfiguration
 
         entry = {
           name: first_row['location_name'],
-          region: select_region_for_location(location_struct, available_regions)
+          region: region_for_events(location_rows, location_struct, available_regions)
         }
 
         # Only include non-default values (normalize underscores first)

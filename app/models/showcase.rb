@@ -10,6 +10,9 @@ class Showcase < ApplicationRecord
   validates :key, presence: true, uniqueness: { scope: %i[location_id year] }
 
   belongs_to :location
+  belongs_to :host, optional: true
+
+  before_create { self.host ||= Host.for(location, year) }
 
   def start_date
     date&.split(' - ')&.first

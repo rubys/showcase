@@ -10,6 +10,12 @@ class Location < ApplicationRecord
   belongs_to :user, optional: true
   has_many :showcases, dependent: :destroy,
     class_name: 'Showcase', foreign_key: :location_id
+
+  # A studio's events go where it's set to
+  after_update if: :saved_change_to_region? do
+    host = Host.for_studio(self)
+    showcases.where.not(host_id: nil).update_all(host_id: host.id) if host
+  end
 end
 
 
