@@ -38,10 +38,10 @@ class UsersController < ApplicationController
   def create
     set_password
     set_sites
-    @user = User.new(user_params)
+    @user = User.new
 
     respond_to do |format|
-      if @user.save
+      if save_user
         update_htpasswd_everywhere
 
         format.html { redirect_to users_url, notice: "#{@user.userid} was successfully created." }
@@ -63,7 +63,7 @@ class UsersController < ApplicationController
     respond_to do |format|
       link = @user.link
 
-      if @user.update(user_params)
+      if save_user
         update_htpasswd_everywhere
 
         format.html { redirect_to users_url, notice: "#{@user.userid} was successfully updated." }
@@ -186,7 +186,7 @@ class UsersController < ApplicationController
       set_password
       set_sites
 
-      if @user.update(user_params)
+      if save_user
         update_htpasswd_everywhere(@user.id)
 
         @user.link = ""
@@ -261,19 +261,40 @@ class UsersController < ApplicationController
 
     def set_password
       params = self.params[:user]
-      return unless params and params[:userid]
-      return unless params[:password] and params[:password] == params[:password_confirmation]
+      return unless params and params[:password]
 
       if params[:password].blank?
         params.delete :password
         params.delete :password_confirmation
-      else
-        htpasswd, status = Open3.capture2("htpasswd -ni #{params[:userid]}",
-          stdin_data: params[:password])
-        if status.success?
-          params[:password] = params[:password_confirmation] = htpasswd.strip
-        end
+        return
       end
+
+      # Validation will report these as not matching.
+      return if params[:password_confirmation] and params[:password] != params[:password_confirmation]
+
+      # The name is passed as is, and not to a shell. One starting with a dash would be taken as an option.
+      userid = (params[:userid] || @user&.userid).to_s
+      unless userid.blank? or userid.start_with? '-' or userid =~ /[:[:cntrl:]]/
+        htpasswd, status = Open3.capture2('htpasswd', '-ni', userid, stdin_data: params[:password])
+      end
+
+      if status&.success? and htpasswd.start_with? "#{userid}:"
+        params[:password] = params[:password_confirmation] = htpasswd.strip
+      else
+        # Never save a password as it was typed.
+        params.delete :password
+        params.delete :password_confirmation
+        @password_not_set = true
+      end
+    end
+
+    def save_user
+      @user.assign_attributes(user_params) if user_params
+      return @user.save unless @password_not_set
+
+      @user.validate
+      @user.errors.add :password, "can't be set for this userid"
+      false
     end
 
     def set_sites

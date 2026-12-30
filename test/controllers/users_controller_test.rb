@@ -40,6 +40,78 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to users_url
   end
 
+  def details(**changes)
+    { email: 'x@example.com', name1: 'X', name2: '', userid: 'x', password: 'sesame99', password_confirmation: 'sesame99', **changes }
+  end
+
+  def assert_hashed(user, password = 'sesame99')
+    assert user.password.start_with?("#{user.userid}:"), 'not a name and a hashed password'
+    assert_not_includes user.password, password
+    Tempfile.create('htpasswd') do |file|
+      file.puts user.password
+      file.flush
+      _, status = Open3.capture2e('htpasswd', '-vi', file.path, user.userid, stdin_data: password)
+      assert status.success?, 'the password is not accepted'
+    end
+  end
+
+  test "should hash the password of a user with spaces in the name" do
+    post users_url, params: { user: details(userid: 'Three Word Name') }
+    assert_redirected_to users_url
+    assert_hashed User.find_by!(userid: 'Three Word Name')
+
+    patch user_url(@user), params: { user: details(userid: 'Joe At Home') }
+    assert_redirected_to users_url
+    assert_hashed @user.reload
+  end
+
+  test "should not give a userid to a shell" do
+    trace = Rails.root.join('tmp', "shell-#{Process.pid}")
+    ["x; touch #{trace}", "$(touch #{trace})", "x | touch #{trace}"].each do |userid|
+      post users_url, params: { user: details(userid: userid) }
+      assert_not File.exist?(trace), userid
+      assert_hashed User.find_by!(userid: userid)
+    end
+  ensure
+    File.delete(trace) if File.exist?(trace)
+  end
+
+  test "should not save a password that can't be hashed" do
+    ['a:b', '-D', "a\nb", 'x' * 300].each do |userid|
+      assert_no_difference("User.count") do
+        post users_url, params: { user: details(userid: userid) }
+      end
+      assert_response :unprocessable_content
+      assert_not_includes response.body, 'sesame99'
+
+      before = @user.reload.attributes
+      patch user_url(@user), params: { user: details(userid: userid) }
+      assert_response :unprocessable_content
+      assert_equal before, @user.reload.attributes
+    end
+  end
+
+  test "should hash a password that comes without a confirmation or a userid" do
+    post users_url, params: { user: details.except(:password_confirmation) }
+    assert_hashed User.find_by!(userid: 'x')
+
+    user = users(:two)
+    patch password_verify_url(token: user.token), params: { user: { password: 'sesame99', password_confirmation: 'sesame99' } }
+    assert_response :ok
+    assert_hashed user.reload
+    assert_equal '', user.token
+  end
+
+  test "should keep the password if none is given, or if they don't match" do
+    patch user_url(@user), params: { user: details(userid: 'joe', password: '', password_confirmation: '') }
+    assert_redirected_to users_url
+    assert_equal 'MyString', @user.reload.password
+
+    patch user_url(@user), params: { user: details(userid: 'joe', password_confirmation: 'other') }
+    assert_response :unprocessable_content
+    assert_equal 'MyString', @user.reload.password
+  end
+
   test "should destroy user" do
     assert_difference("User.count", -1) do
       delete user_url(@user)
