@@ -170,21 +170,23 @@ class UsersController < ApplicationController
   end
 
   def password_verify
-    @user = User.find_by(token: params[:token])
+    # Most users have no token, so without one this would find the first of them.
+    token = params[:token].to_s
+    @user = User.find_by(token: token) unless token.blank?
     @verify = true
 
-    if request.get?
-      if @user.nil?
-        render :reset, status: :gone
-      else
-        Rails.logger.info "Password verify for userid=#{@user.userid}, link=#{@user.link}"
-        render :reset
-      end
-    elsif @user and not params[:user][:password].blank?
+    if @user.nil?
+      render :reset, status: :gone
+    elsif request.get?
+      Rails.logger.info "Password verify for userid=#{@user.userid}, link=#{@user.link}"
+      render :reset
+    elsif params[:user].present? and not params[:user][:password].blank?
       # note: packet sniffers could pick up the token from the url and get past this
       # point, but will be blocked by the authenticity token later in the processing.
       set_password
-      set_sites
+
+      # What they have access to isn't theirs to change.
+      params[:user].delete :sites
 
       if save_user
         update_htpasswd_everywhere(@user.id)

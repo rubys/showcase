@@ -112,6 +112,32 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'MyString', @user.reload.password
   end
 
+  test "should only reset a password with a token" do
+    [nil, ''].each do |none|
+      @user.update_columns(token: none)
+      before = @user.reload.attributes
+
+      ['', '?token=', '?token=%20', '?token[]=', '?token[a]=', '?token=wrong'].each do |query|
+        get "/password/verify#{query}"
+        assert_response :gone, query
+        assert_not_includes response.body, @user.email, query
+
+        patch "/password/verify#{query}", params: { user: { password: 'sesame99', password_confirmation: 'sesame99' } }
+        assert_response :gone, query
+        assert_equal before, @user.reload.attributes, query
+      end
+    end
+  end
+
+  test "should not change what a user has access to when resetting a password" do
+    user = users(:two)
+    sites = user.sites
+    patch password_verify_url(token: user.token), params: { user: { password: 'sesame99', password_confirmation: 'sesame99', sites: { index: 1 } } }
+    assert_response :ok
+    assert_hashed user.reload
+    assert_equal sites, user.sites
+  end
+
   test "should destroy user" do
     assert_difference("User.count", -1) do
       delete user_url(@user)
